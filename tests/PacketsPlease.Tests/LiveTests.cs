@@ -296,6 +296,47 @@ namespace PacketsPlease.Tests
             Check.Same(Page.Main, r.Window.Page);
         });
 
+        [Test("settings: question marks explain the game filter and the YouTube modes")]
+        public static void Notes() => Live(async r =>
+        {
+            await r.Click("settings");
+            Check.Same<string>(null, r.Window.NoteText, "nobody asked");
+            var list = Path.Combine(r.Control.Core.Path, @"lists\ipset-all.txt");
+            File.WriteAllText(list, "203.0.113.113/32\r\n");
+            // as many modes as in the real core: the longest note must fit too
+            File.AppendAllText(Path.Combine(r.Control.Core.Path, "service.bat"), "\r\ncall :youtube_ws_mode ws-disorder2 x\r\n");
+            Check.Same(4, r.Control.Core.YoutubeModes.Count, "modes");
+            var ids = new[] { "gamehelp", "youtubehelp" };
+            foreach (var id in ids)
+            {
+                // the message is sent, not posted: the real mouse is elsewhere and Windows soon says that it has left
+                var p = r.Window.Middle(id);
+                SendMessage(r.Window.Handle, 0x200, IntPtr.Zero, (IntPtr)(p.Y << 16 | p.X));
+                Check.That(r.Window.NoteText != null, id + ": no note under the mouse");
+                SendMessage(r.Window.Handle, 0x200, IntPtr.Zero, (IntPtr)(5 << 16 | 5));
+                Check.Same<string>(null, r.Window.NoteText, id + ": the note stayed after the mouse");
+            }
+            foreach (var id in ids)
+            {
+                for (var i = 0; i < 20 && r.Window.Focus1 != id; i++) await r.Key(Keys.Tab);
+                var text = r.Window.NoteText ?? "";
+                foreach (var word in id == "gamehelp" ? new[] { "Выключен:", "TCP и UDP:", "Только TCP:", "Только UDP:" } : r.Control.Core.YoutubeModes.Select(m => (m == "disabled" ? "Выключен" : m) + ":"))
+                    Check.That(text.Contains(word), id + ": nothing about " + word + " in: " + text);
+                Check.That(new RectangleF(254, 148, 408, 314).Contains(r.Window.NoteBox), id + ": the note does not fit on the sheet: " + r.Window.NoteBox);
+                r.SamePicture("note-" + id);
+            }
+            Check.That(!r.Window.NoteText.Contains("описания пока нет"), r.Window.NoteText);
+
+            // the warning is there only while the list of addresses is a placeholder
+            foreach (var empty in new[] { true, false })
+            {
+                File.WriteAllText(list, empty ? "203.0.113.113/32\r\n" : "1.2.3.0/24\r\n");
+                var p = r.Window.Middle("gamehelp");
+                SendMessage(r.Window.Handle, 0x200, IntPtr.Zero, (IntPtr)(p.Y << 16 | p.X));
+                Check.Same(empty, r.Window.NoteText.Contains("Сейчас не действует"), "the warning");
+            }
+        });
+
         [Test("no core and no GitHub: offer an archive, nothing breaks")]
         public static void NoCore() => Live(async r =>
         {

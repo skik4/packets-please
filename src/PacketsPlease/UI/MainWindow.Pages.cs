@@ -11,6 +11,7 @@ namespace PacketsPlease.UI
     // What is written in the window and where it can be clicked.
     sealed partial class MainWindow
     {
+        const string Ask5 = "M1 0h3v1h-3zM0 1h1v1h-1zM4 1h1v2h-1zM2 3h2v1h-2zM2 4h1v1h-1zM2 6h1v1h-1z";
         const string Tick10 = "M8 0h2v2h-2zM7 2h2v2h-2zM5 4h2v2h-2zM0 4h2v2h-2zM1 6h2v2h-2zM4 6h2v2h-2zM2 8h3v2h-3z", Arrow = "M0 0h9v1h-9zM1 1h7v1h-7zM2 2h5v1h-5zM3 3h3v1h-3zM4 4h1v1h-1z",
             Cross = "M0 0h2v1h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v-1h2v2h-1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-1v1h-2v-2h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z";
 
@@ -106,6 +107,9 @@ namespace PacketsPlease.UI
 
         void Sheet(List<Spot> list, Func<string, string, float, float, float, float, Action, bool, Spot> add)
         {
+            // nothing to press here: the note is shown while the mouse or the focus is on the mark
+            void Help(string id, string about, float y) => add(id, "Что такое «" + about + "»", 482 + Letters.Width(about, 20) + 2, y, 24, 22, () => { }, true);
+
             if (page == Page.Settings)
             {
                 var auto = add("autostart", "Запускать вместе с Windows", 407, 199, 26, 26, () => shell.SetAutostart(!shell.Autostart), true);
@@ -117,9 +121,11 @@ namespace PacketsPlease.UI
                 var tray = add("totray", "Закрывать в трей", 407, 379, 26, 26, () => { control.Settings.CloseToTray = !control.Settings.CloseToTray; control.Settings.Save(); Redraw(); }, true);
                 tray.Role = AccessibleRole.CheckButton;
                 tray.Checked = control.Settings.CloseToTray;
+                Help("gamehelp", "Обход для игр", 199);
                 var game = add("game", "Обход для игр", 482, 223, 164, 34, ChooseGame, control.Core != null);
                 game.Role = AccessibleRole.ComboBox;
                 game.Value = GameName(control.Core?.Game ?? GameFilter.Off);
+                Help("youtubehelp", "Режим YouTube", 267);
                 var mode = add("youtube", "Режим YouTube", 482, 291, 164, 34, ChooseYoutube, control.Core != null);
                 mode.Role = AccessibleRole.ComboBox;
                 mode.Value = ModeName(control.Core?.YoutubeMode ?? "");
@@ -143,6 +149,88 @@ namespace PacketsPlease.UI
                 var no = Letters.Width(asked.No, 20) + 24;
                 add("no", asked.No, 626 - wide - 8 - no, 414, no, 36, () => Answer(asked.OnNo), true);
             }
+        }
+
+        // ---------- notes about the settings ----------
+
+        static readonly Dictionary<string, string> ModeNotes = new Dictionary<string, string>
+        {
+            ["ws-disorder"] = "запрос режется на части, и они уходят в обратном порядке.",
+            ["ws-disorder2"] = "то же, но частей больше.",
+            ["ws-fake"] = "как ws-disorder, а перед запросом идут ложные пакеты.",
+            ["disabled"] = "видео идёт по общей стратегии."
+        };
+
+        /// <summary>A new core may bring modes the program knows nothing about.</summary>
+        internal static bool Explained(string mode) => ModeNotes.ContainsKey(mode);
+
+        /// <summary>The note that is on the sheet now, or null.</summary>
+        string NoteId => page != Page.Settings ? null : IsNote(hover) ? hover : keyboard && IsNote(focus) ? focus : null;
+        static bool IsNote(string id) => id == "gamehelp" || id == "youtubehelp";
+
+        /// <summary>Paragraphs of a note: the name of an option, if any, and what it means.</summary>
+        List<KeyValuePair<string, string>> Note(string id)
+        {
+            var note = new List<KeyValuePair<string, string>>();
+            if (id == "gamehelp")
+            {
+                note.Add(Pair("", "Для сетевых игр, которым мешают блокировки. Если игры работают, не включайте."));
+                note.Add(Pair(GameName(GameFilter.Off), "игры не затрагиваются."));
+                note.Add(Pair(GameName(GameFilter.All), "всё сразу, если не знаете, что выбрать."));
+                note.Add(Pair(GameName(GameFilter.Tcp), "чаще вход в игру и загрузки."));
+                note.Add(Pair(GameName(GameFilter.Udp), "чаще сам игровой процесс."));
+                if (control.Core?.GameListEmpty == true) note.Add(Pair("Сейчас не действует", "в ядре пустой список игровых адресов."));
+            }
+            else
+            {
+                note.Add(Pair("", "Обход для серверов, с которых идёт само видео. Меняйте, если сайт открывается, а видео не грузится."));
+                foreach (var mode in control.Core?.YoutubeModes ?? ModeNotes.Keys.ToArray())
+                    note.Add(Pair(ModeName(mode), ModeNotes.TryGetValue(mode, out var text) ? text : "новый режим ядра, описания пока нет."));
+            }
+            return note;
+        }
+
+        static string Plain(KeyValuePair<string, string> part) => part.Key == "" ? part.Value : part.Key + ": " + part.Value;
+        internal string NoteText => NoteId == null ? null : string.Join("\n", Note(NoteId).Select(Plain));
+
+        const float NoteWidth = 216, NoteLine = 18, NoteGap = 5;
+        internal RectangleF NoteBox
+        {
+            get
+            {
+                var parts = Note(NoteId);
+                var height = parts.Sum(p => Letters.Wrap(Plain(p), 18, NoteWidth - 20).Count) * NoteLine + (parts.Count - 1) * NoteGap + 18;
+                // to the left of the field, so that the field itself stays in sight
+                return new RectangleF(474 - NoteWidth, Math.Max(152, Math.Min(spots.First(s => s.Id == NoteId).Area.Y - 4, 456 - height)), NoteWidth, height);
+            }
+        }
+
+        void PaintNote(Graphics g)
+        {
+            var box = NoteBox;
+            Box(g, 0x4F4A3A, box.X + 3, box.Y + 3, box.Width, box.Height);
+            Box(g, Inks.PaperText, box.X, box.Y, box.Width, box.Height);
+            Box(g, 0xE2D9B4, box.X + 1, box.Y + 1, box.Width - 2, box.Height - 2);
+            var y = box.Y + 9;
+            foreach (var part in Note(NoteId))
+            {
+                var start = y;
+                y = Lines(g, Plain(part), box.X + 10, y, 18, NoteLine, NoteWidth - 20, part.Key == "" ? Inks.PaperText : Inks.PaperSoft);
+                // the name of the option stands out: the same letters once more, in the colour of a stamp
+                if (part.Key != "") Letters.Draw(g, part.Key + ":", box.X + 10, start, 18, NoteLine, Inks.Rgb(Inks.Shut));
+                y += NoteGap;
+            }
+        }
+
+        void Sign(Graphics g, string id)
+        {
+            var a = spots.First(s => s.Id == id).Area;
+            float x = a.X + 4, y = a.Y + 4;
+            var on = NoteId == id;
+            Box(g, Inks.PaperSoft, x + 1, y, 13, 15);
+            Box(g, Inks.PaperSoft, x, y + 1, 15, 13);
+            if (!on) Box(g, Inks.Field, x + 1, y + 1, 13, 13);
+            Shape(g, Ask5, x + 5, y + 4, on ? Inks.Bright : Inks.PaperText);
         }
 
         // ---------- lists ----------
@@ -425,8 +513,10 @@ namespace PacketsPlease.UI
             Mark(g, 407, 379, control.Settings.CloseToTray, "totray");
 
             Letters.Draw(g, "Обход для игр", 482, 199, 20, 22, Inks.Rgb(Inks.PaperText));
+            Sign(g, "gamehelp");
             Pick(g, "game");
             Letters.Draw(g, "Режим YouTube", 482, 267, 20, 22, Inks.Rgb(Inks.PaperText));
+            Sign(g, "youtubehelp");
             Pick(g, "youtube");
             var version = control.Core?.Version;
             var when = control.Settings.CoreChecked;
@@ -437,6 +527,7 @@ namespace PacketsPlease.UI
             Letters.Draw(g, "Журнал", 270, 422, 20, 32, Inks.Rgb(hover == "log" ? 0 : Inks.PaperSoft));
             Letters.Centered(g, "версия " + Core.Installer.OwnVersion, new RectangleF(340, 422, 156, 32), 18, 32, Inks.Rgb(Inks.PaperSoft));
             Letters.Draw(g, "Удалить программу", 646 - Letters.Width("Удалить программу", 20), 422, 20, 32, Inks.Rgb(hover == "uninstall" ? 0xB0392B : Inks.Shut));
+            if (NoteId != null) PaintNote(g);
         }
 
         static float Lines(Graphics g, string text, float x, float y, float size, float line, float width, int ink)
@@ -538,7 +629,7 @@ namespace PacketsPlease.UI
             public override AccessibleObject Parent => parent;
             public override string Name => spot != null ? spot.Name : string.Join(". ", new[] { window.Head, window.Sub, window.Sub2, "YouTube " + window.SiteText(window.state.YouTube), "Discord " + window.SiteText(window.state.Discord), window.telegram ?? "", window.question?.Text ?? "" }.Where(t => t.Length > 0));
             public override AccessibleRole Role => spot?.Role ?? AccessibleRole.StaticText;
-            public override string Value { get => spot?.Value; set { } }
+            public override string Value { get => spot != null && IsNote(spot.Id) ? string.Join(" ", window.Note(spot.Id).Select(Plain)) : spot?.Value; set { } }
             public override string DefaultAction => spot == null ? null : "Нажать";
             public override AccessibleStates State => spot == null ? AccessibleStates.ReadOnly : (spot.Enabled ? AccessibleStates.Focusable : AccessibleStates.Unavailable) | (spot.Checked == true ? AccessibleStates.Checked : 0) | (window.focus == spot.Id ? AccessibleStates.Focused : 0);
             public override Rectangle Bounds => window.RectangleToScreen(window.Device(spot?.Area ?? JournalZone));

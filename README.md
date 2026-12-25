@@ -81,7 +81,7 @@ The synthetic tests change nothing in the system:
 dotnet run --project tests\PacketsPlease.Tests -c Release
 ```
 
-The real tests run in an administrator console. They download the core, start every strategy against fake blocking, install the program and remove it. The fake blocking sees only the connections of the test itself, so everything works with a VPN turned on:
+The real tests run in an administrator console. They download the core, start every strategy against fake blocking, make sure that the WinDivert driver is unloaded, install the program and remove it. The fake blocking sees only the connections of the test itself, so everything works with a VPN turned on:
 
 ```powershell
 dotnet run --project tests\PacketsPlease.Tests -c Release -- real report=report.txt

@@ -348,7 +348,7 @@ namespace PacketsPlease.UI
             base.OnMouseMove(e);
             var spot = At(e.Location);
             var active = spot != null && spot.Enabled;
-            Cursor = active ? Cursors.Hand : Cursors.Default;
+            Cursor = !active ? Cursors.Default : IsNote(spot.Id) ? Cursors.Help : Cursors.Hand;
             var now = active ? spot.Id : null;
             if (now == hover) return;
             hover = now;

@@ -82,9 +82,17 @@ namespace PacketsPlease.Core
             if (driver == null || !IsInside(driver, root)) return false;
             if (ProcessNames.SelectMany(Process.GetProcessesByName).Any()) return false;
             await Tool.RunAsync("sc.exe", "stop WinDivert").ConfigureAwait(false);
-            if (DriverPath() != null) await Tool.RunAsync("sc.exe", "delete WinDivert").ConfigureAwait(false);
-            Log.Write("Драйвер WinDivert выгружен");
-            return true;
+            if (!await GoneAsync().ConfigureAwait(false)) await Tool.RunAsync("sc.exe", "delete WinDivert").ConfigureAwait(false);
+            var gone = await GoneAsync().ConfigureAwait(false);
+            Log.Write(gone ? "Драйвер WinDivert выгружен" : "Драйвер WinDivert не выгрузился");
+            return gone;
+        }
+
+        // Windows removes the entry a moment after the driver stops
+        static async Task<bool> GoneAsync()
+        {
+            for (var i = 0; i < 20 && DriverPath() != null; i++) await Task.Delay(100).ConfigureAwait(false);
+            return DriverPath() == null;
         }
 
         public static bool IsInside(string file, string folder)

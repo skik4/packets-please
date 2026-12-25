@@ -53,6 +53,7 @@ namespace PacketsPlease.Tests
             }
             var missing = files.Where(f => !File.Exists(f)).ToArray();
             Check.That(missing.Length == 0, "missing files: " + string.Join(", ", missing));
+            Check.That(folder.YoutubeModes.All(UI.MainWindow.Explained), "there are YouTube modes without a note in the settings: " + string.Join(", ", folder.YoutubeModes));
             Suite.Line("         strategies " + folder.Strategies.Count + ", mentioned files " + files.Count + ", YouTube modes: " + string.Join(", ", folder.YoutubeModes));
         }
 
@@ -237,6 +238,135 @@ namespace PacketsPlease.Tests
                 Check.That(Winws().Length == 0, "winws2 is still running");
             }
         }
+    }
+
+    /// <summary>The real driver behind the real window: it must not stay in Windows after the bypass is off. Needs administrator rights.</summary>
+    [Real]
+    static class RealDriverTests
+    {
+        static string root, driver;
+
+        /// <summary>An own copy of the core, so that the driver of an installed program is never touched.</summary>
+        static async Task PrepareAsync()
+        {
+            RealEngineTests.NeedAdmin();
+            Check.That(RealEngineTests.Winws().Length == 0, "someone else is already running winws2, staying out of the way");
+            Check.Same<string>(null, Conflicts.DriverPath(), "WinDivert is already loaded, restart Windows first;");
+            if (root != null) return;
+            var core = await RealCoreTests.CoreAsync().ConfigureAwait(false);
+            var folder = Temp.Folder("driver");
+            var copy = Path.Combine(folder, "core", core.Version);
+            foreach (var file in Directory.GetFiles(core.Path, "*", SearchOption.AllDirectories))
+            {
+                var to = copy + file.Substring(core.Path.TrimEnd('\\').Length);
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                File.Copy(file, to);
+            }
+            var settings = Settings.Load(Path.Combine(folder, @"data\settings.json"));
+            settings.CoreVersion = core.Version;
+            settings.Remember(NetworkId.Current() ?? "", "ALT3");
+            settings.Save();
+            driver = Path.Combine(copy, @"bin\WinDivert64.sys");
+            root = folder;
+        }
+
+        /// <summary>Windows does not let anyone write to the file of a loaded driver: a sign that does not depend on the list of services.</summary>
+        static bool InMemory()
+        {
+            try { using (new FileStream(driver, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) return false; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return true; }
+        }
+
+        static void Loaded(string when)
+        {
+            Check.Same(driver.ToLowerInvariant(), Conflicts.DriverPath()?.ToLowerInvariant(), when + ": the loaded driver");
+            Check.That(InMemory(), when + ": the driver is registered but not in memory");
+        }
+
+        static void Unloaded(string when)
+        {
+            Check.Same<string>(null, Conflicts.DriverPath(), when + ": the driver is still registered;");
+            Check.That(!InMemory(), when + ": the driver is still in memory");
+            Suite.Line("         " + when + ": unloaded");
+        }
+
+        static void Live(Func<LiveTests.Rig, Task> story) => LiveTests.Live(async r =>
+        {
+            await r.Click("green");
+            await r.On(20000);
+            Loaded("while the bypass is on");
+            await story(r);
+        }, r =>
+        {
+            r.Root = root;
+            r.Real = new Engine();
+            // after an exit with the bypass on the program turns it on by itself, and here every story starts with the button
+            var settings = Settings.Load(Path.Combine(root, @"data\settings.json"));
+            settings.WasOn = false;
+            settings.Save();
+            r.Probe.Script = n => FakeProbe.Both;
+        }, core: false);
+
+        static void Try(Action story)
+        {
+            PrepareAsync().GetAwaiter().GetResult();
+            try { story(); }
+            finally { Conflicts.UnloadOwnDriverAsync(root).GetAwaiter().GetResult(); }
+        }
+
+        [Test("the red button unloads the driver")]
+        public static void Red() => Try(() => Live(async r =>
+        {
+            await r.Click("red");
+            await LiveTests.Rig.Wait(() => Conflicts.DriverPath() == null, "the driver to unload", 10000);
+            Unloaded("after the red button");
+        }));
+
+        [Test("exit unloads the driver before the program ends; a window hidden to the tray keeps it")]
+        public static void Leave() => Try(() =>
+        {
+            Live(async r =>
+            {
+                r.Control.Settings.CloseToTray = true;
+                await r.Click("close");
+                await Task.Delay(1000);
+                Check.That(!r.Window.Visible && r.Real.Running, "the close button did more than hide the window");
+                Loaded("hidden to the tray");
+                r.App.Leave();
+                await LiveTests.Rig.Wait(() => r.Window.IsDisposed, "the exit", 15000);
+            });
+            Unloaded("after the exit from the tray");
+        });
+
+        [Test("the close button without the tray unloads the driver")]
+        public static void Close() => Try(() =>
+        {
+            Live(async r =>
+            {
+                r.Control.Settings.CloseToTray = false;
+                await r.Click("close");
+                await LiveTests.Rig.Wait(() => r.Window.IsDisposed, "the exit", 15000);
+            });
+            Unloaded("after the close button");
+        });
+
+        [Test("the program was killed: the driver it left is unloaded at the next turn-off")]
+        public static void Killed() => Try(() =>
+        {
+            using (var parent = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "hold \"" + Path.GetDirectoryName(Path.GetDirectoryName(driver)) + "\"") { UseShellExecute = false, CreateNoWindow = true }))
+            {
+                Check.Until(() => RealEngineTests.Winws().Length == 1 && Conflicts.DriverPath() != null, "winws2 with the driver", 15000).GetAwaiter().GetResult();
+                parent.Kill();
+                Check.Until(() => RealEngineTests.Winws().Length == 0, "winws2 to close").GetAwaiter().GetResult();
+            }
+            Suite.Line("         right after the kill: " + (Conflicts.DriverPath() == null ? "Windows unloaded the driver by itself" : "the driver stayed"));
+            Live(async r =>
+            {
+                await r.Click("red");
+                await LiveTests.Rig.Wait(() => Conflicts.DriverPath() == null, "the driver to unload", 10000);
+                Unloaded("after the next turn-off");
+            });
+        });
     }
 
     /// <summary>The program itself from installation to removal, by clicks in its window. Needs administrator rights.</summary>

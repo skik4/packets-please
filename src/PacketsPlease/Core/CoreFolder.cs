@@ -131,6 +131,16 @@ namespace PacketsPlease.Core
             }
         }
 
+        /// <summary>The game filter works only for the addresses in this list, and the build comes with a placeholder instead of them.</summary>
+        public bool GameListEmpty
+        {
+            get
+            {
+                var file = At(@"lists\ipset-all.txt");
+                return File.Exists(file) && File.ReadLines(file).Take(2).Any(l => l.Trim() == "203.0.113.113/32");
+            }
+        }
+
         /// <summary>YouTube modes come from service.bat, so new ones appear by themselves after a core update.</summary>
         public IReadOnlyList<string> YoutubeModes
         {
