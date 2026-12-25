@@ -97,3 +97,7 @@ dotnet run --project tests\PacketsPlease.Tests -c Release -- only=MouseTests
 Это самостоятельный любительский проект. Он не связан ни с Flowseal, ни с игрой Papers, Please и её автором: настроение окна навеяно игрой, но всё нарисовано заново.
 
 Обход сделан в [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) и [zapret2](https://github.com/bol-van/zapret2), перехват пакетов — в [WinDivert](https://github.com/basil00/WinDivert). Шрифт — Handjet. Лицензии лежат в [THIRD-PARTY.txt](THIRD-PARTY.txt).
+
+## Лицензия
+
+Код программы распространяется по лицензии [MIT](LICENSE). У шрифта, WinDivert и сборки Flowseal свои лицензии, они перечислены в [THIRD-PARTY.txt](THIRD-PARTY.txt).
