@@ -17,11 +17,11 @@ The file is not signed, so SmartScreen may warn about an unknown publisher.
 | Button | What it does |
 | --- | --- |
 | Пропустить (let through) | Turns the bypass on. Searches for a strategy if none is known for this network yet |
-| Закрыть (close) | Turns the bypass off |
+| Отказать (refuse) | Turns the bypass off. During a check or a search it says «Прервать» (stop) and does the same |
 | Подобрать стратегию (find a strategy) | Checks strategies one by one until the first that works |
 | Попробовать другую (try another) | The check is happy, but the video stutters or Discord has no sound: takes the next strategy |
 | Мои домены (my domains) | Your own sites that should be let through as well |
-| Настройки (settings) | Autostart, auto-repair, closing to the tray, game filter, YouTube mode, updates, log, removal |
+| Настройки (settings) | Autostart, auto-repair, closing to the tray, game filter, YouTube mode, updates, log, removal, a page about the program |
 
 The close button hides the window to the tray and the bypass keeps working. Clear «Закрывать в трей» in the settings and the close button will turn the bypass off and exit the program instead. The tray menu always has an exit item.
 

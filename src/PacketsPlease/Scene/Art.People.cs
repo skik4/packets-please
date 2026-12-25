@@ -14,6 +14,25 @@ namespace PacketsPlease.Scene
             return (n - Floor(n)) * 2 - 1;
         }
 
+        /// <summary>The visitor breathes and turns the head: the shoulders rise and the head moves by one dot, the seam is hidden by the collar.</summary>
+        public static char[][] Alive(char[][] art, int who, int turn, bool inhale)
+        {
+            if (turn == 0 && !inhale) return art;
+            var neck = (int)Draw.Round((58 + Folk[who].Dy * 0.8) * 2);
+            var alive = new char[art.Length][];
+            for (var y = 0; y < art.Length; y++)
+            {
+                if (y >= neck)
+                {
+                    alive[y] = art[inhale ? Min(y + 1, art.Length - 1) : y];
+                    continue;
+                }
+                var row = alive[y] = new char[art[y].Length];
+                for (var x = 0; x < row.Length; x++) row[x] = x - turn >= 0 && x - turn < row.Length ? art[y][x - turn] : '.';
+            }
+            return alive;
+        }
+
         public static char[][] Person(int who, string mood = "flat", string eyes = "")
         {
             return Memo("person" + who + mood + eyes, () =>

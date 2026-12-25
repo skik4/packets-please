@@ -61,10 +61,7 @@ namespace PacketsPlease.UI
         string SiteText(SiteState site) => stage.View == Mode.Checking || site == SiteState.Waiting ? "ждём" : site == SiteState.Open ? "открыт" : "закрыт";
         static int SiteInk(string text) => text == "открыт" ? Inks.Open : text == "закрыт" ? Inks.Shut : Inks.Waiting;
 
-        string GreenWord => stage.View == Mode.Checking ? "ПРОВЕРЯЕМ" : stage.View == Mode.On ? "ПРОПУСКАЕМ" : "ПРОПУСТИТЬ";
-        string GreenNote => stage.View == Mode.Checking ? "минутку" : stage.View == Mode.On ? "обход включён" : stage.View == Mode.Problem ? "проверить снова" : "включить обход";
-        string RedWord => stage.Refusing ? "ОТКАЗАТЬ" : Busy ? "ПРЕРВАТЬ" : "ЗАКРЫТЬ";
-        string RedNote => stage.Refusing ? "не подходит" : stage.View == Mode.Searching ? "хватит искать" : Busy ? "не включать" : "выключить обход";
+        string RedWord => Busy && !stage.Refusing ? "ПРЕРВАТЬ" : "ОТКАЗАТЬ";
 
         // ---------- where to click ----------
 
@@ -81,7 +78,7 @@ namespace PacketsPlease.UI
             if (Main)
             {
                 Add("green", state.Mode == Mode.On ? "Обход включён" : "Пропустить: включить обход", DeskX + 4, DeskY + 2 + (float)stage.Green, 128, 68, shell.TurnOn, state.Mode == Mode.Off || state.Mode == Mode.Problem);
-                Add("red", state.Mode == Mode.Checking || state.Mode == Mode.Searching ? "Прервать проверку" : "Закрыть: выключить обход", DeskX + 134, DeskY + 2 + (float)stage.Red, 128, 68, () => control.TurnOff(), state.Mode != Mode.Off);
+                Add("red", state.Mode == Mode.Checking || state.Mode == Mode.Searching ? "Прервать проверку" : "Отказать: выключить обход", DeskX + 134, DeskY + 2 + (float)stage.Red, 128, 68, () => control.TurnOff(), state.Mode != Mode.Off);
                 if (stage.View != Mode.Searching)
                 {
                     var select = Add("strategy", "Стратегия", 514, 380, 160, 36, ChooseStrategy, control.Core != null);
@@ -96,7 +93,7 @@ namespace PacketsPlease.UI
             else if (state.Offer != null) Add("update", (state.OfferIsApp ? "Обновить программу до " : "Обновить ядро до ") + state.Offer.Version, TelegramBox.Right - 100, TelegramBox.Bottom - 40, 90, 32, () => control.TakeOffer());
             Add("next", "Попробовать другую", 4, DeskY + 250, 76, 86, () => { Turn(Page.Main); control.TryAnother(); }, NextReady);
             Add("domains", "Мои домены", 82, DeskY + 250, 76, 86, () => { if (control.Core == null) Tell("Ядро ещё не скачано. Сначала включите обход."); else Turn(page == Page.Domains ? Page.Main : Page.Domains); });
-            Add("settings", "Настройки", 160, DeskY + 250, 76, 86, () => Turn(page == Page.Settings ? Page.Main : Page.Settings));
+            Add("settings", "Настройки", 160, DeskY + 250, 76, 86, () => Turn(page == Page.Settings || page == Page.About ? Page.Main : Page.Settings));
             Add("minimize", "Свернуть", 600, 0, 38, 28, () => WindowState = FormWindowState.Minimized);
             Add("close", control.Settings.CloseToTray ? "Закрыть в трей" : "Закрыть программу", 638, 0, 42, 28, CloseButton);
             spots = list;
@@ -131,8 +128,18 @@ namespace PacketsPlease.UI
                 mode.Value = ModeName(control.Core?.YoutubeMode ?? "");
                 add("check", state.Offer == null ? "Проверить обновления" : state.OfferIsApp ? "Обновить программу" : "Обновить ядро", 482, 378, 164, 32, CheckCore, !checking && state.Download == null);
                 add("log", "Журнал", 262, 422, 66, 32, shell.OpenLog, true);
+                add("about", "О программе", 352, 422, 100, 32, () => Turn(Page.About), true);
                 add("uninstall", "Удалить программу", 508, 422, 146, 32, shell.Uninstall, true);
                 add("back", "Закрыть", 624, 154, 32, 32, Back, true);
+            }
+            if (page == Page.About)
+            {
+                foreach (var link in Links)
+                {
+                    var spot = add(link.Id, link.Name + ", " + link.About, 262, link.Y, link.Id == "steam" ? 392 : Letters.Width(link.Name, 20) + 16, link.Id == "steam" ? 58 : 26, () => shell.Browse(link.Url), true);
+                    spot.Role = AccessibleRole.Link;
+                }
+                add("back", "Назад к настройкам", 624, 154, 32, 32, Back, true);
             }
             if (page == Page.Domains)
             {
@@ -149,6 +156,64 @@ namespace PacketsPlease.UI
                 var no = Letters.Width(asked.No, 20) + 24;
                 add("no", asked.No, 626 - wide - 8 - no, 414, no, 36, () => Answer(asked.OnNo), true);
             }
+        }
+
+        // ---------- about the program ----------
+
+        sealed class Link { public string Id, Name, About, Url; public float Y; }
+        static readonly Link[] Links =
+        {
+            new Link { Id = "zapret", Name = "zapret2", About = "ядро обхода, автор bol-van", Url = "https://github.com/bol-van/zapret2", Y = 306 },
+            new Link { Id = "flowseal", Name = "zapret-discord-youtube", About = "сборка и стратегии, Flowseal", Url = Updater.Repository, Y = 332 },
+            new Link { Id = "source", Name = "packets-please", About = "код этой программы", Url = "https://github.com/" + AppUpdater.Repository, Y = 358 },
+            new Link { Id = "steam", Name = "Papers, Please", About = "страница игры в Steam", Url = "https://store.steampowered.com/app/239030/Papers_Please/", Y = 396 }
+        };
+
+        // a passport, drawn for this window like everything else
+        static readonly string[] Booklet =
+        {
+            ".dddddddddddd.", "drrrrrrrrrrrrd", "drrrrrrrrrrrrd", "drrggggggggrrd", "drrrrrrrrrrrrd", "drrrrrggrrrrrd", "drrrrggggrrrrd", "drrrggrrggrrrd", "drrggrrrrggrrd",
+            "drrggrrrrggrrd", "drrrggrrggrrrd", "drrrrggggrrrrd", "drrrrrggrrrrrd", "drrrrrrrrrrrrd", "drrrrggggrrrrd", "drrrrrrrrrrrrd", "dppppppppppppd", ".dddddddddddd."
+        };
+
+        void PaintAbout(Graphics g)
+        {
+            Title(g, "О программе", 270, true, 634);
+            Box(g, Inks.PaperLine, 270, 186, 376, 1);
+            Letters.Draw(g, Core.Installer.Title, 270, 194, 24, 28, Inks.Rgb(Inks.PaperText));
+            var version = "версия " + Core.Installer.OwnVersion;
+            Letters.Draw(g, version, 646 - Letters.Width(version, 18), 196, 18, 26, Inks.Rgb(Inks.PaperSoft));
+            Lines(g, "Возвращает YouTube и Discord, если их блокируют. Сама находит рабочую стратегию обхода и меняет её, когда она перестаёт работать.", 270, 224, 20, 22, 376, Inks.PaperText);
+            Box(g, Inks.PaperLine, 270, 298, 376, 1);
+            foreach (var link in Links)
+            {
+                var ink = hover == link.Id ? 0x4F6B3C : Inks.Open;
+                if (link.Id == "steam")
+                {
+                    Box(g, Inks.PaperLine, 270, 390, 376, 1);
+                    var hot = hover == link.Id ? 1 : 0;
+                    for (var j = 0; j < Booklet.Length; j++)
+                        for (var i = 0; i < Booklet[j].Length; i++)
+                        {
+                            var c = Booklet[j][i];
+                            if (c != '.') Box(g, c == 'd' ? 0x3E1512 : c == 'r' ? (hot != 0 ? 0x9C3A2E : 0x7E2A22) : c == 'g' ? 0xD0A23E : 0xE9DFB8, 272 + i * 2, link.Y + 11 + j * 2, 2, 2);
+                        }
+                    Lines(g, "Вид кабинки вдохновлён игрой", 314, link.Y + 8, 18, 20, 330, Inks.PaperSoft);
+                    float x = 314 + Letters.Width("Вид кабинки вдохновлён игрой ", 18);
+                    Under(g, link.Name, x, link.Y + 8, 18, 20, ink);
+                    Lines(g, "С игрой и её автором программа не связана", 314, link.Y + 28, 18, 20, 330, Inks.PaperSoft);
+                    continue;
+                }
+                Under(g, link.Name, 270, link.Y, 20, 26, ink);
+                Letters.Draw(g, link.About, 646 - Letters.Width(link.About, 18), link.Y, 18, 26, Inks.Rgb(Inks.PaperSoft));
+            }
+        }
+
+        // a link: the text and a line under it
+        static void Under(Graphics g, string text, float x, float y, float size, float line, int ink)
+        {
+            Letters.Draw(g, text, x, y, size, line, Inks.Rgb(ink));
+            Box(g, ink, x, y + line / 2 + size / 2 - 1, Letters.Width(text, size), 1);
         }
 
         // ---------- notes about the settings ----------
@@ -394,14 +459,10 @@ namespace PacketsPlease.UI
 
         void PaintStamps(Graphics g)
         {
-            void Words(float x, double press, string word, string note, int ink)
-            {
-                var top = DeskY + 2 + (float)press;
-                Letters.Centered(g, word, new RectangleF(x, top + 24, 128, 18), 21, 18, Inks.Rgb(ink), 0.5f);
-                Letters.Centered(g, note, new RectangleF(x, top + 41, 128, 15), 16, 15, Inks.Rgb(ink));
-            }
-            Words(DeskX + 4, stage.Green, GreenWord, GreenNote, Canvas.GreenLook(stage).Text);
-            Words(DeskX + 134, stage.Red, RedWord, RedNote, Canvas.RedLook(stage).Text);
+            // the buttons say what will be done, the stamps they leave say what has been done
+            void Word(float x, double press, string word, int ink) => Letters.Centered(g, word, new RectangleF(x, DeskY + 23 + (float)press, 128, 36), 24, 36, Inks.Rgb(ink), 0.5f);
+            Word(DeskX + 4, stage.Green, "ПРОПУСТИТЬ", Canvas.GreenLook(stage).Text);
+            Word(DeskX + 134, stage.Red, RedWord, Canvas.RedLook(stage).Text);
         }
 
         void PaintJournal(Graphics g)
@@ -477,7 +538,14 @@ namespace PacketsPlease.UI
         void PaintSheet(Graphics g)
         {
             // a sheet over the empty desk
-            if (page == Page.Settings) PaintSettings(g);
+            if (page == Page.Settings || page == Page.About)
+            {
+                Box(g, 0x0B0908, 258, 152, 414, 320);
+                Box(g, 0x4F4A3A, 251, 145, 414, 320);
+                Box(g, Inks.Paper, 254, 148, 408, 314);
+                if (page == Page.About) PaintAbout(g);
+                else PaintSettings(g);
+            }
             else
             {
                 Box(g, 0x0B0908, 280, 154, 368, 314);
@@ -496,9 +564,6 @@ namespace PacketsPlease.UI
 
         void PaintSettings(Graphics g)
         {
-            Box(g, 0x0B0908, 258, 152, 414, 320);
-            Box(g, 0x4F4A3A, 251, 145, 414, 320);
-            Box(g, Inks.Paper, 254, 148, 408, 314);
             Title(g, "Настройки", 270, true, 634);
             Box(g, Inks.PaperLine, 270, 186, 376, 1);
             Box(g, Inks.PaperLine, 457, 199, 1, 212);
@@ -525,7 +590,7 @@ namespace PacketsPlease.UI
             Raised(g, spots.First(s => s.Id == "check"), checking ? "Проверяем" : state.Offer != null ? "Обновить" : "Проверить", 0x5F6055, 0x90917D, 0x42433A, 0x0F0E0C, 0xF7F0DA);
 
             Letters.Draw(g, "Журнал", 270, 422, 20, 32, Inks.Rgb(hover == "log" ? 0 : Inks.PaperSoft));
-            Letters.Centered(g, "версия " + Core.Installer.OwnVersion, new RectangleF(340, 422, 156, 32), 18, 32, Inks.Rgb(Inks.PaperSoft));
+            Letters.Centered(g, "О программе", spots.First(s => s.Id == "about").Area, 20, 32, Inks.Rgb(hover == "about" ? 0 : Inks.PaperSoft));
             Letters.Draw(g, "Удалить программу", 646 - Letters.Width("Удалить программу", 20), 422, 20, 32, Inks.Rgb(hover == "uninstall" ? 0xB0392B : Inks.Shut));
             if (NoteId != null) PaintNote(g);
         }

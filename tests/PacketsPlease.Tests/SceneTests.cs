@@ -18,6 +18,8 @@ namespace PacketsPlease.Tests
             s.Pile.Clear();
             s.Marks = 0;
             s.Bad = "";
+            // both guards of the prototype look the same
+            foreach (var g in s.Guards) g.K = 0;
             set(s);
             return s;
         }

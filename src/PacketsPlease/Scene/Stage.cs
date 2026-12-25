@@ -6,8 +6,7 @@ using static PacketsPlease.Scene.Draw;
 
 namespace PacketsPlease.Scene
 {
-    sealed class Visitor { public int I; public double X, D; }
-    sealed class Waiting { public int I; public double T; public bool Go; }
+    sealed class Visitor { public int I; public double X, D; public bool Back; }
     sealed class Flip { public int To, I; public bool Cover, Back; }
     sealed class Passport { public int I; public double X, Ex, To; public int Spread = Art.Closed; public Flip Flip; public string Ink = ""; }
     sealed class Sheet { public int N, Total = 24; public string Name = "", Ink = ""; public double X; public bool? Fits; }
@@ -17,11 +16,14 @@ namespace PacketsPlease.Scene
     /// A script decides what to start, a tick moves everything towards its goal. The scene does not guess by a timer:
     /// pages turn while a real check is running, and the papers are put on the desk by a real search.
     /// </summary>
-    sealed class Stage
+    sealed partial class Stage
     {
+        /// <summary>What the stamps leave on the paper.</summary>
+        public const string Yes = "ОДОБРЕНО", No = "ОТКАЗАНО";
         public const double Drop = 66;
         const double Mid = 60, Left = -52, Right = 172, Far = -190, Gap = 7, Step = 0.5;
-        static readonly string[] Thanks = { "Спасибо.", "Вот и славно.", "Бывайте.", "Благодарю вас.", "Спасибо!", "Премного обязан.", "Хорошей смены.", "Всего доброго." };
+        static readonly string[] Thanks = { "Спасибо.", "Вот и славно.", "Бывайте.", "Благодарю вас.", "Спасибо!", "Премного обязан.", "Хорошей смены.", "Всего доброго." },
+            Regrets = { "Как же так?", "Безобразие.", "Ну вот.", "Я буду жаловаться.", "Очень жаль.", "Ну и порядки.", "Эх.", "Столько стояла!" };
 
         /// <summary>What the script should wait for: a number of ticks or an event.</summary>
         struct Wait
@@ -43,22 +45,33 @@ namespace PacketsPlease.Scene
         public List<Sheet> Pile;
         public int Marks, Holder, Shake;
         public string Bad, Say, Eyes, Refusal = "Закрыто.";
-        public bool Mine, Refusing;
+        public bool Mine, Refusing, Inhale;
+        public int Turn;
         public double Away, Arm, Shutter, Green, Red;
 
         double awayTo, armTo, shutterTo, greenTo, redTo, greenSpeed, redSpeed;
-        int look;
+        int look, breath;
         long seed = 7;
-        bool call;
+        bool call, paused, blinkAgain, resting;
         IEnumerator<Wait> script;
         Wait wait;
         Sheet laid;
 
         /// <summary>Animations are turned off in Windows: show only the final poses.</summary>
         public bool Calm;
-        /// <summary>Nobody has looked at the window for a long time: the shift rests until it is touched.</summary>
-        public bool Resting;
+        /// <summary>Nobody has looked at the window for a long time: everything finishes what it was doing and stands still until the window is touched.</summary>
+        public bool Resting
+        {
+            get => resting;
+            set
+            {
+                resting = value;
+                if (!value && !Calm) Moving = true;
+            }
+        }
         public bool Moving { get; private set; }
+        /// <summary>The script has been played to the end; only the street goes on living.</summary>
+        public bool Settled => (script == null || paused) && Exit == null && Outs.Count == 0 && Shutter == shutterTo && Arm == armTo && Green == greenTo && Red == redTo;
 
         public Stage() => Jump(Mode.Off);
 
@@ -72,10 +85,11 @@ namespace PacketsPlease.Scene
             View = Target = mode;
             Guest = new Visitor { I = i, X = Mid };
             Exit = null;
-            call = false;
+            call = paused = false;
             Line = Enumerable.Range(0, 48).Select(j => new Waiting { I = i + 1 + j, T = j * Gap }).ToList();
             Outs = on && !Calm ? new List<Visitor> { new Visitor { I = i - 1, D = 74 }, new Visitor { I = i - 2, D = 8 } } : new List<Visitor>();
-            Pass = new Passport { I = i, Spread = off || search ? Art.Closed : mode == Mode.Checking ? 1 : Art.Visa, Ink = on ? "ПРОПУЩЕНО" : problem ? "ОТКАЗ" : "" };
+            // the post is closed: the papers have been returned, the desk is empty
+            Pass = off ? null : new Passport { I = i, Spread = search ? Art.Closed : mode == Mode.Checking ? 1 : Art.Visa, Ink = on ? Yes : problem ? No : "" };
             Holder = Art.Who(i);
             Sheet = null;
             Pile = new List<Sheet>();
@@ -87,12 +101,15 @@ namespace PacketsPlease.Scene
             Away = awayTo = Green = greenTo = Red = redTo = greenSpeed = redSpeed = 0;
             Shutter = shutterTo = off ? 1 : 0;
             Arm = armTo = on ? 1 : 0;
-            look = 60;
+            look = 40;
+            breath = Turn = 0;
+            Inhale = false;
             script = null;
             wait = 0;
+            OpenStreet();
             if (search && laid != null) Sheet = laid;
             if (!Calm && !off) Play(Work());
-            Moving = script != null;
+            Moving = !Calm;
         }
 
         /// <summary>A new state of the bypass. The scene plays a check or a search to the end by itself and starts the rest at once.</summary>
@@ -121,7 +138,7 @@ namespace PacketsPlease.Scene
         {
             if (laid == null) return;
             laid.Fits = fits;
-            if (Calm && !fits) laid.Ink = "ОТКАЗ";
+            if (Calm && !fits) laid.Ink = No;
         }
 
         void Play(IEnumerable<Wait> next)
@@ -129,7 +146,7 @@ namespace PacketsPlease.Scene
             script = next.GetEnumerator();
             wait = 0;
             Shake = Marks = 0;
-            Refusing = call = false;
+            Refusing = call = paused = false;
             Moving = true;
         }
 
@@ -161,19 +178,19 @@ namespace PacketsPlease.Scene
             return Math.Abs(d) <= min ? to : at + Math.Sign(d) * Math.Max(min, Math.Abs(d) * k);
         }
 
+        static void Run(ref IEnumerator<Wait> script, ref Wait wait)
+        {
+            if (script == null || !(wait.For != null ? wait.For() : --wait.Ticks <= 0)) return;
+            wait = 0;
+            if (script.MoveNext()) wait = script.Current;
+            else script = null;
+        }
+
         /// <summary>One tick, 50 ms.</summary>
         public void Tick()
         {
             if (!Moving) return;
-            if (wait.For != null ? wait.For() : --wait.Ticks <= 0)
-            {
-                wait = 0;
-                if (script != null)
-                {
-                    if (script.MoveNext()) wait = script.Current;
-                    else script = null;
-                }
-            }
+            Run(ref script, ref wait);
 
             Press(ref Green, ref greenSpeed, greenTo);
             Press(ref Red, ref redSpeed, redTo);
@@ -184,11 +201,12 @@ namespace PacketsPlease.Scene
             if (Sheet != null) Sheet.X = Slide(Sheet.X, 0, 0.22, 3);
             if (Pass != null)
             {
-                Pass.X = Slide(Pass.X, Pass.To, 0.2, 3);
-                Pass.Ex = Slide(Pass.Ex, Pass.To, 0.16, 3);
+                Pass.X = Slide(Pass.X, Pass.To, 0.25, 6);
+                Pass.Ex = Slide(Pass.Ex, Pass.To, 0.2, 6);
             }
 
             MoveQueue();
+            Street();
             foreach (var q in Outs) q.D += Step;
             Outs.RemoveAll(q => q.D >= Art.RoadLen(Art.Goal(q.I)));
             if (Guest != null)
@@ -199,12 +217,15 @@ namespace PacketsPlease.Scene
             }
             if (Exit != null)
             {
-                var m = Min(Right - Exit.X, 3, 0.8 + Exit.D * 0.08, 3);
-                Exit.X += m;
+                // the one let through goes on under the barrier, the one refused goes back past the queue
+                var to = Exit.Back ? Left : Right;
+                var m = Min(Math.Abs(to - Exit.X), 3, 0.8 + Exit.D * 0.08, 3);
+                Exit.X += Exit.Back ? -m : m;
                 Exit.D += m;
-                if (Exit.X == Right)
+                if (Exit.X == to)
                 {
-                    Outs.Add(new Visitor { I = Exit.I });
+                    if (Exit.Back) Gone.Add(new Leaver { I = Exit.I, X = 126, Y = 46 });
+                    else Outs.Add(new Visitor { I = Exit.I });
                     Exit = null;
                 }
             }
@@ -215,9 +236,10 @@ namespace PacketsPlease.Scene
             }
             Blink();
 
-            if (script == null && Exit == null && Outs.Count == 0 && Shutter == shutterTo && Arm == armTo && Green == greenTo && Red == redTo && !Line.Any(q => q.Go))
+            if (Resting && Settled && StreetIsQuiet)
             {
                 Eyes = "";
+                Turn = 0;
                 Moving = false;
             }
         }
@@ -234,21 +256,36 @@ namespace PacketsPlease.Scene
                 q.T = Math.Max(to, q.T - Step);
                 if (q.T <= to + 0.01 && !(j > 0 && Line[j - 1].Go)) q.Go = false;
             }
-            if (Line[0].T > -12 || Guest != null || Exit != null && Exit.X <= 118) return;
+            if (Line[0].T > -12 || Guest != null || Exit != null && (Exit.Back || Exit.X <= 118)) return;
             var first = Line[0];
             Line.RemoveAt(0);
-            var end = Line[Line.Count - 1];
             call = false;
             Guest = new Visitor { I = first.I, X = Left };
-            Line.Add(new Waiting { I = end.I + 1, T = end.T + Gap, Go = true });
+            Join();
         }
 
+        // breathing, blinking and looks around of whoever is at the window
         void Blink()
         {
+            if (--breath <= 0)
+            {
+                Inhale = !Inhale;
+                breath = Inhale ? 24 : 32;
+            }
             if (--look > 0) return;
-            seed = seed * 16807 % 2147483647;
-            Eyes = Eyes != "" ? "" : new[] { "shut", "shut", "left", "right", "down" }[seed % 5];
-            look = Eyes == "shut" ? 3 : Eyes != "" ? 16 : 30 + (int)(seed % 50);
+            if (Eyes != "")
+            {
+                // now and then the eyes blink twice in a row
+                blinkAgain = Eyes == "shut" && !blinkAgain && Next(4) == 0;
+                Eyes = "";
+                Turn = 0;
+                look = blinkAgain ? 3 : 24 + Next(44);
+                return;
+            }
+            Eyes = blinkAgain || Next(5) < 3 ? "shut" : new[] { "left", "right", "down" }[Next(3)];
+            look = Eyes == "shut" ? 3 : 12 + Next(16);
+            // a long look aside turns the head too
+            if (look > 18) Turn = Eyes == "left" ? -1 : Eyes == "right" ? 1 : 0;
         }
 
         // ---------- scripts ----------
@@ -263,7 +300,9 @@ namespace PacketsPlease.Scene
                     case Mode.On: foreach (var w in View == Mode.On ? NextVisitor() : Accept()) yield return w; break;
                     case Mode.Problem:
                         if (View != Mode.Problem) foreach (var w in Refuse()) yield return w;
+                        paused = true;
                         yield return Wait.Until(() => Target != Mode.Problem);
+                        paused = false;
                         break;
                     default: yield break;
                 }
@@ -346,7 +385,12 @@ namespace PacketsPlease.Scene
             {
                 if (Pass.Spread == page) continue;
                 foreach (var w in TurnTo(page)) yield return w;
-                foreach (var w in Read(3)) yield return w;
+                foreach (var w in Read(3))
+                {
+                    // the answer has come: there is no point in reading the page to the end
+                    if (Target != Mode.Checking) yield break;
+                    yield return w;
+                }
                 Say = "";
             }
         }
@@ -383,7 +427,7 @@ namespace PacketsPlease.Scene
                 redTo = Drop;
                 yield return Wait.Until(() => Red == Drop);
                 Shake = 2;
-                sheet.Ink = "ОТКАЗ";
+                sheet.Ink = No;
                 Say = "Не подходит.";
                 yield return 1;
                 Shake = 0;
@@ -434,7 +478,7 @@ namespace PacketsPlease.Scene
             foreach (var w in Ready()) yield return w;
             foreach (var w in Read(2, 4)) yield return w;
             Marks = 0;
-            foreach (var w in Stamp("ПРОПУЩЕНО", Mode.On)) yield return w;
+            foreach (var w in Stamp(Yes, Mode.On)) yield return w;
         }
 
         // not everything opened: visa refused, barrier down
@@ -445,7 +489,7 @@ namespace PacketsPlease.Scene
             redTo = Drop;
             yield return Wait.Until(() => Red == Drop);
             Shake = 2;
-            Pass.Ink = "ОТКАЗ";
+            Pass.Ink = No;
             View = Mode.Problem;
             armTo = 0;
             Say = Refusal;
@@ -458,17 +502,32 @@ namespace PacketsPlease.Scene
             Refusing = false;
         }
 
+        // everything the visitor has brought goes back through the window
+        IEnumerable<Wait> GiveBack()
+        {
+            if (Sheet != null || Pile.Count > 0) awayTo = -200;
+            if (Pass != null)
+            {
+                foreach (var w in TurnTo(Art.Closed)) yield return w;
+                Bad = "";
+                Pass.To = Far;
+            }
+            yield return Wait.Until(() => Away == awayTo && (Pass == null || Pass.X == Far && Pass.Ex == Far));
+            Pass = null;
+            Sheet = null;
+            Pile.Clear();
+            Away = awayTo = 0;
+        }
+
         // the shift: one has passed, call the next
         IEnumerable<Wait> NextVisitor()
         {
-            yield return 56;
+            yield return 14;
             Say = "";
-            if (Resting) yield return Wait.Until(() => !Resting);
-            foreach (var w in TurnTo(Art.Closed)) yield return w;
-            Pass.To = Far;
-            yield return Wait.Until(() => Pass.X == Far && Pass.Ex == Far);
-            yield return 3;
-            Pass = null;
+            paused = true;
+            yield return Wait.Until(() => !Resting);
+            paused = false;
+            foreach (var w in GiveBack()) yield return w;
             if (Guest != null)
             {
                 Say = Thanks[Art.Who(Guest.I)];
@@ -488,41 +547,62 @@ namespace PacketsPlease.Scene
             foreach (var w in TurnTo(Art.Visa)) yield return w;
             foreach (var w in Read(2, 9)) yield return w;
             Marks = 0;
-            foreach (var w in Stamp("ПРОПУЩЕНО", Mode.On)) yield return w;
+            foreach (var w in Stamp(Yes, Mode.On)) yield return w;
         }
 
+        // The bypass is turned off. Whoever was let through gets a refusal and leaves; a check cut short is only a break: no stamp, the papers go back.
         IEnumerable<Wait> Closing()
         {
-            bool busy = View != Mode.On && View != Mode.Problem;
-            var p = Pass;
-            Say = "";
+            bool refused = View == Mode.Problem, stamp = View == Mode.On && Pass != null && Pass.X == 0 && Pass.To == 0 && Pass.Spread != Art.Closed && Pass.Flip == null;
             greenTo = 0;
-            redTo = Drop;
-            yield return Wait.Until(() => Red == Drop);
-            Shake = 2;
-            if (Sheet != null && Sheet.X == 0) Sheet.Ink = "ПРЕРВАНО";
-            else if (Sheet == null && p != null && p.X == 0 && p.Spread != Art.Closed && p.Flip == null) Bad = busy ? "ПРЕРВАНО" : "ЗАКРЫТО";
+            Mine = true;
+            if (stamp)
+            {
+                Say = "";
+                redTo = Drop;
+                yield return Wait.Until(() => Red == Drop);
+                Shake = 2;
+                Bad = No;
+                Say = "Проход закрыт.";
+                refused = true;
+            }
+            else
+            {
+                // the lever only dips, the word on it does not change until it is back
+                redTo = 6;
+                Say = "Перерыв.";
+                yield return 4;
+                redTo = 0;
+                yield return Wait.Until(() => Red == 0);
+            }
             View = Mode.Off;
             armTo = 0;
             yield return 1;
             Shake = 0;
-            yield return 6;
+            yield return stamp ? 5 : 2;
             redTo = 0;
-            yield return 12;
-            shutterTo = 1;
-            yield return 4;
-            foreach (var w in Sweep()) yield return w;
-            Bad = "";
-            if (Pass != null && Pass.To == 0)
+            if (stamp) yield return 10;
+            foreach (var w in GiveBack()) yield return w;
+            if (refused && Guest != null)
             {
-                foreach (var w in TurnTo(Art.Closed)) yield return w;
-                Pass.Ink = "";
+                Say = Regrets[Art.Who(Guest.I)];
+                Mine = false;
+                yield return 12;
+                Exit = new Visitor { I = Guest.I, X = Guest.X, Back = true };
+                Guest = null;
             }
-            foreach (var w in MeetVisitor()) yield return w;
+            yield return 8;
+            shutterTo = 1;
+            yield return Wait.Until(() => Shutter == 1);
+            Say = "";
+            // the next one is already waiting behind the shutter
+            if (Guest != null) yield break;
+            call = true;
+            yield return Wait.Until(() => Guest != null && Guest.X == Mid);
         }
 
         // ---------- what a visitor looks like ----------
 
-        public string Mood => View == Mode.Problem || Sheet != null && Sheet.Ink == "ОТКАЗ" ? "bad" : View == Mode.On && Pass != null && Pass.Ink != "" ? "good" : "flat";
+        public string Mood => View == Mode.Problem || Sheet != null && Sheet.Ink == No ? "bad" : View == Mode.On && Pass != null && Pass.Ink != "" ? "good" : "flat";
     }
 }

@@ -20,10 +20,11 @@ namespace PacketsPlease.UI
         void TurnOn();
         void Uninstall();
         void OpenLog();
+        void Browse(string url);
         void Leave();
     }
 
-    enum Page { Main, Settings, Domains, Question }
+    enum Page { Main, Settings, About, Domains, Question }
 
     /// <summary>
     /// The booth window. Canvas draws the scene; the texts, paper sheets and buttons on top of it are here.
@@ -224,7 +225,7 @@ namespace PacketsPlease.UI
         /// <summary>One tick of the animation.</summary>
         internal void Beat()
         {
-            // the window is in the background: the queue stands still until someone looks at it
+            // the window is in the background: everyone stands still until someone looks at it
             stage.Resting = !Rehearsal && ActiveForm != this && !Bounds.Contains(Cursor.Position) && DateTime.UtcNow - left > TimeSpan.FromSeconds(30);
             if (!stage.Resting && ActiveForm == this) left = DateTime.UtcNow;
             stage.Tick();
@@ -232,7 +233,15 @@ namespace PacketsPlease.UI
             Redraw();
         }
 
-        protected override void OnActivated(EventArgs e) { base.OnActivated(e); left = DateTime.UtcNow; }
+        protected override void OnActivated(EventArgs e) { base.OnActivated(e); Touch(); }
+
+        // someone has come back to the window: the scene goes on
+        void Touch()
+        {
+            left = DateTime.UtcNow;
+            stage.Resting = false;
+            Wake();
+        }
 
         // ---------- repainting ----------
 
@@ -363,7 +372,7 @@ namespace PacketsPlease.UI
             Redraw();
         }
 
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); left = DateTime.UtcNow; stage.Resting = false; Wake(); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); Touch(); }
 
         string pressed;
         protected override void OnMouseDown(MouseEventArgs e)
@@ -434,7 +443,7 @@ namespace PacketsPlease.UI
         void Back()
         {
             var asked = question;
-            Turn(Page.Main);
+            Turn(page == Page.About ? Page.Settings : Page.Main);
             asked?.OnNo?.Invoke();
         }
 

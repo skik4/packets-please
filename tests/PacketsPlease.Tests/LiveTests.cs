@@ -193,7 +193,7 @@ namespace PacketsPlease.Tests
             Check.That(r.App.TrayText.Contains("ALT2"), r.App.TrayText);
             await r.Click("red");
             await Rig.Wait(() => !r.Engine.Running && r.Window.Stage.View == Mode.Off, "the turn-off");
-            await Rig.Wait(() => !r.Window.Stage.Moving, "the scene to calm down", 15000);
+            await Rig.Wait(() => r.Window.Stage.Settled, "the scene to calm down", 15000);
             r.SamePicture("off-again");
         });
 
@@ -294,6 +294,27 @@ namespace PacketsPlease.Tests
             Check.Same<string>(null, r.Window.Telegram);
             await r.Click("back");
             Check.Same(Page.Main, r.Window.Page);
+        });
+
+        [Test("about the program: the links lead to the core, the strategies, the code and the game")]
+        public static void About() => Live(async r =>
+        {
+            var visited = new List<string>();
+            r.App.Browser = visited.Add;
+            await r.Click("settings");
+            await r.Click("about");
+            Check.Same(Page.About, r.Window.Page);
+            r.SamePicture("about");
+            foreach (var id in new[] { "zapret", "flowseal", "source", "steam" }) await r.Click(id);
+            Check.List(visited, "https://github.com/bol-van/zapret2", "https://github.com/Flowseal/zapret-discord-youtube", "https://github.com/skik4/packets-please", "https://store.steampowered.com/app/239030/Papers_Please/");
+            await r.Click("back");
+            Check.Same(Page.Settings, r.Window.Page, "back to the settings;");
+            await r.Click("about");
+            await r.Key(Keys.Escape);
+            Check.Same(Page.Settings, r.Window.Page, "Esc goes back to the settings;");
+            await r.Click("about");
+            await r.Click("settings");
+            Check.Same(Page.Main, r.Window.Page, "the notebook closes the sheet;");
         });
 
         [Test("settings: question marks explain the game filter and the YouTube modes")]

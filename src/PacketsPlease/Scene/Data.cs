@@ -78,8 +78,16 @@ namespace PacketsPlease.Scene
             new Man { C = 'e', B = 2, Bag = 1, H = new[] { ".hhhh......", ".hhhhhhh...", "..888ss....", "..888ss....", "..888ss....", "..88.s....." } },
             new Man { C = 'd', B = 3, Bag = 1, H = new[] { "...8888....", "..888888...", ".88888888..", "...ssss....", "...s888....", "...ssss...." } },
             new Man { C = 'g', B = 1, Bag = 2, H = new[] { "..mmmmmm...", "..mmmmmm...", "..mmsss....", "..mmsss....", "..mmsss....", "..rrrrr...." } },
-            new Man { C = 'j', B = 2, Bag = 1, H = new[] { ".ww........", ".wwwww.....", "..wwwss....", "..wwsss....", "...wsss....", "....ss....." } },
-            new Man { C = 'q', B = 0, Bag = 4, H = new[] { "..qqqqq....", "..qqqqqq...", "..888888...", "...ssss....", "...ssss....", "....ss....." } }
+            new Man { C = 'j', B = 2, Bag = 1, H = new[] { ".ww........", ".wwwww.....", "..wwwss....", "..wwsss....", "...wsss....", "....ss....." } }
+        };
+
+        /// <summary>The guards look alike from afar, but it is seen that another one has come: a moustache, a beard, a plait.</summary>
+        public static readonly Man[] Guards =
+        {
+            new Man { C = 'q', B = 0, Bag = 4, H = new[] { "..qqqqq....", "..qqqqqq...", "..888888...", "...ssss....", "...ssss....", "....ss....." } },
+            new Man { C = 'q', B = 3, Bag = 4, H = new[] { "..qqqqq....", "..qqqqqq...", "..888888...", "..bssss....", "..bs888....", "...ssss...." } },
+            new Man { C = 'q', B = 2, Bag = 4, H = new[] { "..qqqqq....", "..qqqqqq...", "..888888...", "..rrsss....", "..rrsss....", ".rr.ss....." } },
+            new Man { C = 'q', B = 0, Bag = 4, H = new[] { "..qqqqq....", "..qqqqqq...", "..888888...", "..wssss....", "..wwwww....", "...www....." } }
         };
     }
 

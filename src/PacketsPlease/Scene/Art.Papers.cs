@@ -71,7 +71,7 @@ namespace PacketsPlease.Scene
                     Dashed(p, 2.5, 8.5, 54, 19, 's');
                     if (!string.IsNullOrEmpty(ink))
                     {
-                        StampInk(p, ink, 29, 18, ink == "ОТКАЗ" ? 'R' : 'I', ink == "ОТКАЗ" ? -0.05 : 0.04);
+                        StampInk(p, ink, 29, 18, ink == Stage.No ? 'R' : 'I', ink == Stage.No ? -0.05 : 0.04);
                     }
                     p.Word("ЦЕЛЬ", 4, 33, 's', 0.5);
                     p.Word((new[] { "ВИДЕО", "ГОЛОС" })[Goal(k)], 20, 33, 't', 0.5);

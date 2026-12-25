@@ -38,6 +38,7 @@ namespace PacketsPlease.Tests
             public void TurnOn() => Asked.Add("on");
             public void Uninstall() => Asked.Add("uninstall");
             public void OpenLog() => Asked.Add("log");
+            public void Browse(string url) => Asked.Add(url);
             public void Leave() => Asked.Add("leave");
         }
 
@@ -70,6 +71,8 @@ namespace PacketsPlease.Tests
                 Pose("problem", Now(Mode.Problem, false, true));
                 window.Turn(Page.Settings);
                 Save(window, "settings");
+                window.Turn(Page.About);
+                Save(window, "about");
                 window.Turn(Page.Domains);
                 Save(window, "domains");
                 window.Ask(new MainWindow.Question { Title = "Уже работает другой обход", Text = "Два обхода сразу мешают друг другу.\nC:\\Games\\zapret-discord-youtube\\bin\\winws2.exe", Yes = "Остановить его", No = "Не трогать", Third = "Открыть страницу загрузки" });
@@ -125,16 +128,16 @@ namespace PacketsPlease.Tests
                 window.Rescale(1);
                 var s = window.Stage;
                 window.Apply(Now(Mode.Off));
-                Check.Same(Art.Closed, s.Pass.Spread, "the passport is closed before turning on;");
+                Check.That(s.Pass == null, "the desk is empty before turning on");
                 window.Apply(Now(Mode.Checking));
                 var pages = new HashSet<int>();
-                for (var i = 0; i < 400; i++) { window.Beat(); pages.Add(s.Pass.Spread); if (i % 20 == 0 && i < 200) Save(window, "enable" + i.ToString("000")); }
+                for (var i = 0; i < 400; i++) { window.Beat(); if (s.Pass != null) pages.Add(s.Pass.Spread); if (i % 20 == 0 && i < 200) Save(window, "enable" + i.ToString("000")); }
                 Check.That(pages.Contains(0) && pages.Contains(1) && pages.Contains(2) && !pages.Contains(Art.Visa), "pages: " + string.Join(",", pages));
                 Check.Same(Mode.Checking, s.View);
                 window.Apply(Now(Mode.On, true, true));
                 var beats = 0;
                 while (s.View != Mode.On && beats++ < 200) window.Beat();
-                Check.Same("ПРОПУЩЕНО", s.Pass.Ink);
+                Check.Same(Stage.Yes, s.Pass.Ink);
                 Check.Same(Art.Visa, s.Pass.Spread, "spread");
                 Check.That(beats < 50, "ticks spent waiting for the stamp: " + beats);
                 Save(window, "stamped");
@@ -162,14 +165,14 @@ namespace PacketsPlease.Tests
                     Save(window, "search" + i + "a");
                     window.PaperJudged(i == names.Length - 1);
                     Beats(window, 24);
-                    Check.Same(i == names.Length - 1 ? "" : "ОТКАЗ", s.Sheet.Ink, names[i]);
+                    Check.Same(i == names.Length - 1 ? "" : Stage.No, s.Sheet.Ink, names[i]);
                     Save(window, "search" + i + "b");
                 }
                 window.Apply(Now(Mode.On, true, true));
                 Beats(window, 90);
                 Check.Same(Mode.On, s.View);
                 Check.That(s.Sheet == null && s.Pile.Count == 0, "papers were left on the desk");
-                Check.Same("ПРОПУЩЕНО", s.Pass.Ink);
+                Check.Same(Stage.Yes, s.Pass.Ink);
             }
         }
 
@@ -213,6 +216,147 @@ namespace PacketsPlease.Tests
             }
         }
 
+        [Test("turning off during a check is a break: no stamp, the papers go back, the shutter comes down")]
+        public static void Break()
+        {
+            using (var window = new MainWindow(new Shell()) { Rehearsal = true })
+                foreach (var mode in new[] { Mode.Checking, Mode.Searching })
+                {
+                    window.Rescale(1);
+                    var s = window.Stage;
+                    window.Apply(Now(mode));
+                    s.Jump(mode);
+                    if (mode == Mode.Searching) { window.PaperLaid("ALT", 1, 24); Beats(window, 20); window.PaperJudged(false); Beats(window, 40); window.PaperLaid("ALT2", 2, 24); }
+                    Beats(window, 25);
+                    var who = s.Guest.I;
+                    window.Apply(Now(Mode.Off));
+                    var beats = 0;
+                    for (; !(s.Shutter == 1 && s.Settled) && beats < 200; beats++)
+                    {
+                        window.Beat();
+                        Check.That(s.Red < Stage.Drop && s.Bad == "" && (s.Pass == null || s.Pass.Ink == ""), mode + ": a stamp during a break");
+                        if (s.Shutter == 0) Check.Same("Перерыв.", s.Say);
+                        else Check.That(s.Pass == null && s.Sheet == null && s.Pile.Count == 0, mode + ": the shutter is coming down on the papers");
+                        if (beats % 6 == 0) Save(window, "break-" + mode + beats.ToString("00"));
+                    }
+                    Check.Same(who, s.Guest.I, "the visitor waits behind the shutter;");
+                    Check.That(beats < 70, mode + ": ticks until the shutter is down: " + beats);
+                }
+        }
+
+        [Test("turning off a working bypass: a red stamp, the papers go back, the visitor leaves and the next one comes")]
+        public static void Refusal()
+        {
+            using (var window = new MainWindow(new Shell()) { Rehearsal = true })
+            {
+                window.Rescale(1);
+                var s = window.Stage;
+                window.Apply(Now(Mode.On, true, true));
+                s.Jump(Mode.On);
+                var who = s.Guest.I;
+                window.Apply(Now(Mode.Off));
+                int beats = 0, stamp = -1, gone = -1;
+                bool left = false;
+                for (; !(s.Settled && s.Guest != null) && beats < 400; beats++)
+                {
+                    window.Beat();
+                    if (s.Bad == Stage.No && stamp < 0) stamp = beats;
+                    if (s.Pass == null && gone < 0) gone = beats;
+                    left |= s.Gone.Any(q => q.I == who);
+                    if (beats % 5 == 0 && beats < 100) Save(window, "refusal" + beats.ToString("00"));
+                }
+                Check.That(stamp >= 0 && gone > stamp, "no refusal in the passport");
+                Check.That(gone - stamp < 45, "ticks from the stamp to the empty desk: " + (gone - stamp));
+                Check.That(left, "the one refused did not go home");
+                Check.That(s.Guest.I > who, "the same person is at the window again");
+                Check.Same(1.0, s.Shutter, "shutter");
+            }
+        }
+
+        [Test("the shift gives the papers back soon after the stamp, the visitor blinks and looks around")]
+        public static void Alive()
+        {
+            var s = new Stage();
+            s.Jump(Mode.On);
+            int stamp = -1, longest = 0, blinks = 0, looks = 0, breaths = 0;
+            string eyes = "";
+            var inhale = false;
+            for (var i = 0; i < 6000; i++)
+            {
+                s.Tick();
+                if (s.Green == Stage.Drop) stamp = i;
+                if (s.Pass == null && stamp >= 0) { longest = Math.Max(longest, i - stamp); stamp = -1; }
+                if (s.Eyes != eyes) { if (s.Eyes == "shut") blinks++; else if (s.Eyes != "") looks++; eyes = s.Eyes; }
+                if (s.Inhale != inhale) { breaths++; inhale = s.Inhale; }
+            }
+            Check.That(longest > 0 && longest <= 55, "ticks from the stamp to the empty desk: " + longest);
+            Check.That(blinks > 60 && looks > 25 && breaths > 150, "in five minutes: blinks " + blinks + ", looks aside " + looks + ", breaths " + breaths);
+            // the seam between the head and the shoulders leaves no holes
+            for (var k = 0; k < 8; k++)
+                foreach (var turn in new[] { -1, 0, 1 })
+                {
+                    var art = Art.Alive(Art.Person(k), k, turn, true);
+                    for (var y = 40; y < art.Length; y++) Check.That(art[y][Art.Hx * 2] != '.', "person " + k + ": a hole at " + y);
+                }
+        }
+
+        [Test("the street: people are bored in different ways, some give up, the guards relieve each other and no post is ever empty")]
+        public static void Street()
+        {
+            foreach (var mode in new[] { Mode.Off, Mode.On })
+            {
+                var s = new Stage();
+                s.Jump(mode);
+                var poses = new HashSet<Pose>();
+                var faces = new HashSet<int>();
+                var before = s.Line.ToList();
+                int gone = 0, most = 0;
+                for (var i = 0; i < 12000; i++)
+                {
+                    s.Tick();
+                    foreach (var q in s.Line) poses.Add(q.Pose);
+                    foreach (var g in s.Guards) { poses.Add(g.Pose); faces.Add(g.K); }
+                    foreach (var q in before.Except(s.Line).Where(q => q.T > 0))
+                    {
+                        gone++;
+                        Check.That(q.T > 114, "someone near the booth gave up at " + q.T);
+                    }
+                    before = s.Line.ToList();
+                    most = Math.Max(most, s.Line.Count(q => q.Pose != Pose.None));
+                    Check.Same(48, s.Line.Count, "people in the queue");
+                    for (var j = 1; j < s.Line.Count; j++) Check.That(s.Line[j].T - s.Line[j - 1].T > 5, "people step on each other's feet in the queue");
+                    foreach (var post in new[] { 169, 215 }) Check.That(s.Guards.Any(g => Math.Abs(g.X - post) < 12 && Math.Abs(g.Y - 30) < 12), "nobody is on guard at " + post);
+                }
+                Check.Same(Enum.GetValues(typeof(Pose)).Length, poses.Count, mode + ": poses");
+                Check.That(gone > 5 && gone < 60, mode + ": gave up in ten minutes: " + gone);
+                Check.That(most < 30, mode + ": the whole crowd fidgets: " + most);
+                Check.Same(Art.Guards.Length, faces.Count, mode + ": guards");
+            }
+        }
+
+        [Test("nobody is looking: everyone finishes what they were doing and stands still, a look wakes them up")]
+        public static void Rest()
+        {
+            foreach (var mode in new[] { Mode.Off, Mode.On, Mode.Problem })
+            {
+                var s = new Stage();
+                s.Jump(mode);
+                for (var i = 0; i < 2500; i++) s.Tick();
+                Check.That(s.Moving, mode + ": asleep while someone is looking");
+                s.Resting = true;
+                var beats = 0;
+                while (s.Moving && beats++ < 1500) s.Tick();
+                Check.That(!s.Moving, mode + ": does not fall asleep");
+                Check.That(s.Gone.Count == 0 && s.Guards.Count == 2 && s.Line.All(q => !q.Go && q.Pose == Pose.None), mode + ": fell asleep in the middle of something");
+                s.Resting = false;
+                Check.That(s.Moving, mode + ": does not wake up");
+            }
+            var calm = new Stage { Calm = true };
+            calm.Jump(Mode.On);
+            calm.Resting = false;
+            Check.That(!calm.Moving, "moves although animations are turned off in Windows");
+        }
+
         [Test("a thousand random switches: the scene always arrives at the real state")]
         public static void Mash()
         {
@@ -243,8 +387,8 @@ namespace PacketsPlease.Tests
             {
                 layers.Add(("person " + k, Art.Person(k), Palette.Person(k)));
                 layers.Add(("cover " + k, Art.CoverArt(k), Palette.PassportOf(k)));
-                layers.Add(("visa " + k, Art.PageArt(Art.Visa, 0, k, "ПРОПУЩЕНО"), Palette.PassportOf(k)));
-                layers.Add(("paper " + k, Art.PaperArt(k, k, 3, "ALT2", "ОТКАЗ", 24), Palette.Papers));
+                layers.Add(("visa " + k, Art.PageArt(Art.Visa, 0, k, Stage.Yes), Palette.PassportOf(k)));
+                layers.Add(("paper " + k, Art.PaperArt(k, k, 3, "ALT2", Stage.No, 24), Palette.Papers));
             }
             foreach (var (name, grid, colors) in layers)
             {

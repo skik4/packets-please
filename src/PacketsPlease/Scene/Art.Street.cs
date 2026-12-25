@@ -315,6 +315,13 @@ namespace PacketsPlease.Scene
             return d < a ? (160 + d, 46) : (196 + (x - 196) * Min(1, (d - a) / n), 46 - 25 * Min(1, (d - a) / n));
         }
 
+        /// <summary>the way home: between the rows or in front of the queue, out of the picture on the left</summary>
+        public static (double x, double y) AwayAt(Leaver q)
+        {
+            double lane = q.Y > 40 ? 52.5 : 28, t = Min(1, q.D / 8.5);
+            return (q.X - 6 * t - Max(0, q.D - 8.5), q.Y + (lane - q.Y) * t);
+        }
+
         public static double RoadLen(int h) => 36 + Hypot(House[h].x + House[h].w / 2 - 196, 25);
 
         public static int Pace(double d, int k) => (int)Floor((d * 2 + k * 5) / 3) & 3;

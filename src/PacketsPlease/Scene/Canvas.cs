@@ -56,7 +56,8 @@ namespace PacketsPlease.Scene
         {
             var lamp = s.View == Mode.On ? 'k' : s.View == Mode.Problem ? 'm' : s.View == Mode.Off ? '\0' : 'l';
             Blit(Art.Street(youtube, discord, lamp), Palette.Street, 0, Bar, Width, BoothTop);
-            Blit(movers.Get(s.Arm + "|" + string.Join(",", s.Line.Select(e => Draw.Round(e.T * 2) + (e.Go ? "g" : "s") + e.I % 48)) + "|" + string.Join(",", s.Outs.Select(e => e.I + ":" + Draw.Round(e.D * 2))), () => Art.Movers(s)), Palette.Movers, 0, Bar, Width, BoothTop);
+            Blit(movers.Get(s.Arm + "|" + string.Join(",", s.Line.Select(e => Draw.Round(e.T * 2) + (e.Go ? "g" : "s") + e.I % 48 + (e.Pose == Pose.None ? "" : "p" + (int)e.Pose + "." + e.Since))) + "|" + string.Join(",", s.Outs.Select(e => e.I + ":" + Draw.Round(e.D * 2))) + "|" + string.Join(",", s.Gone.Select(e => e.I + ":" + Draw.Round(e.D * 2)))
+                + "|" + string.Join(",", s.Guards.Select(e => e.K + ":" + Draw.Round(e.X * 2) + ":" + Draw.Round(e.Y * 2) + ":" + e.Dir + e.Go + (int)e.Pose + "." + e.Since)), () => Art.Movers(s)), Palette.Movers, 0, Bar, Width, BoothTop);
             if (s.View == Mode.Off) Shade(0, Bar, Width, 108, 0x0D1014, 107);
             Fill(0, BoothTop - 2, Width, 2, 0x0A0908);
         }
@@ -65,22 +66,22 @@ namespace PacketsPlease.Scene
         {
             const int right = DeskLeft;
             Blit(Art.Corridor(), Palette.Corridor, 0, BoothTop, right, Height);
-            if (s.Exit != null) Person(leaving, s.Exit, "good", "right");
-            if (s.Guest != null) Person(guest, s.Guest, s.Mood, s.Marks > 0 ? "down" : s.Eyes);
+            if (s.Exit != null) Person(leaving, s.Exit, s.Exit.Back ? "bad" : "good", s.Exit.Back ? "left" : "right");
+            if (s.Guest != null) Person(guest, s.Guest, s.Mood, s.Marks > 0 ? "down" : s.Eyes, s.Marks > 0 ? 0 : s.Turn, s.Inhale);
             if (s.Shutter > 0) Blit(shutter.Get(s.Shutter.ToString("R"), () => Art.Shutter(s.Shutter)), Palette.Shutter, 0, BoothTop, right, Height);
             Blit(Art.Booth(), Palette.Booth, 0, BoothTop, right, Height);
             if (s.Pass != null && s.Pass.X < -128) Blit(counter.Get(s.Pass.I + " " + s.Pass.X, () => Art.Counter(s)), Palette.PassportOf(Art.Who(s.Pass.I)), 0, BoothTop, right, Height);
         }
 
-        void Person(Held held, Visitor v, string mood, string eyes)
+        void Person(Held held, Visitor v, string mood, string eyes, int turn = 0, bool inhale = false)
         {
             var who = Art.Who(v.I);
             // shoulders sway a little while walking
             double x = Draw.Round(v.X * 2) / 2, bob = v.D > 0 && Math.Floor(v.D / 8) % 2 != 0 ? 0.5 : 0;
-            Blit(held.Get(who + " " + x + " " + bob + mood + eyes, () =>
+            Blit(held.Get(who + " " + x + " " + bob + mood + eyes + turn + inhale, () =>
             {
                 var layer = new Layer(120, 78);
-                layer.Put(Art.Person(who, mood, eyes), x - Art.Hx, bob);
+                layer.Put(Art.Alive(Art.Person(who, mood, eyes), who, turn, inhale), x - Art.Hx, bob);
                 return layer;
             }), Palette.Person(who), 0, BoothTop, DeskLeft, Height);
         }

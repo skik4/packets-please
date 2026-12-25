@@ -157,7 +157,7 @@ namespace PacketsPlease
                     No = "Закрыть",
                     Third = "Открыть страницу загрузки",
                     OnYes = PickArchive,
-                    OnThird = () => Visit(Updater.Repository + "/releases/latest")
+                    OnThird = () => Browse(Updater.Repository + "/releases/latest")
                 });
                 return;
             }
@@ -183,6 +183,10 @@ namespace PacketsPlease
 
         // Explorer opens the address or file with normal rights, not with ours
         static void Visit(string what) => Process.Start(new ProcessStartInfo("explorer.exe", "\"" + what + "\"") { UseShellExecute = false })?.Dispose();
+
+        /// <summary>Tests: where the links lead, without a browser.</summary>
+        internal Action<string> Browser = Visit;
+        public void Browse(string url) => Browser(url);
 
         public void OpenLog()
         {

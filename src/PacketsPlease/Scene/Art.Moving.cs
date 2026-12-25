@@ -14,7 +14,7 @@ namespace PacketsPlease.Scene
         // ---------- street ----------
 
         // x, y are the feet in dots; four phases of a step, the standing leg stays in place, phase -1 means standing
-        static void Walker(Layer p, int x, int y, Man m, int dir, int phase)
+        static void Walker(Layer p, int x, int y, Man m, int dir, int phase, Pose pose = Pose.None, int t = 0)
         {
             void Box(int a, int b, int w, int h, char c)
             {
@@ -22,6 +22,10 @@ namespace PacketsPlease.Scene
                     for (var i = 0; i < w; i++) p.Raw(a + i, b + j, c);
             }
 
+            // out of boredom: t is the frame of the pose, five frames a second
+            var odd = t % 2 != 0;
+            if (phase >= 0) pose = Pose.None;
+            int left = pose == Pose.Stamp && t % 4 == 0 ? 2 : 0, rightLeg = pose == Pose.Stamp && t % 4 == 2 ? 2 : 0;
             var right = dir > 0;
             var still = phase < 0;
             var top = y - (!still && phase % 2 != 0 ? 1 : 0);
@@ -36,10 +40,10 @@ namespace PacketsPlease.Scene
             if (still)
             {
                 Box(x - 2, y - 6, 5, 1, '8');
-                Box(x - 2, y - 5, 2, 5, '8');
-                Box(x + 1, y - 5, 2, 5, '8');
-                p.Raw(x + (right ? 3 : -3), y - 1, '8');
-                p.Raw(x, y - 1, '8');
+                Box(x - 2, y - 5, 2, 5 - left, '8');
+                Box(x + 1, y - 5, 2, 5 - rightLeg, '8');
+                p.Raw(x + (right ? 3 : -3), y - 1 - (pose == Pose.Tap && odd ? 1 : right ? rightLeg : left), '8');
+                p.Raw(x, y - 1 - (right ? left : rightLeg), '8');
             }
             else
             {
@@ -47,28 +51,50 @@ namespace PacketsPlease.Scene
                 Leg(new[] { -3, 0, 3, 0 }[phase], phase == 1 ? 2 : 0);
             }
 
+            // the legs stay where they are, the body leans, the head turns, bends down or cranes forward
+            int lean = pose == Pose.Sway || pose == Pose.Peek ? dir : 0, crane = pose == Pose.Peek ? dir * 2 : lean, nod = pose == Pose.Watch && t > 0 ? 1 : 0;
+            var facing = pose == Pose.Look && t > 0 ? !right : right;
             var rows = m.H.Concat(Body[m.B]).ToArray();
-            for (var j = 0; j < rows.Length; j++)
+            for (var j = rows.Length - 1; j >= 0; j--)
                 for (var i = 0; i < 11; i++)
                 {
-                    var c = rows[j][right ? i : 10 - i];
-                    if (c != '.') p.Raw(x - 5 + i, top - 23 + j, c == 'C' ? m.C : c == 'D' ? 'v' : c);
+                    var head = j < m.H.Length;
+                    var c = rows[j][(head ? facing : right) ? i : 10 - i];
+                    if (c != '.') p.Raw(x - 5 + i + (head ? crane : lean), top - 23 + j + (head ? nod : 0), c == 'C' ? m.C : c == 'D' ? 'v' : c);
                 }
+            if (pose == Pose.Watch && t > 0)
+            {
+                Box(x + (right ? 0 : -2), top - 13, 3, 2, 'v');
+                Box(x + (right ? 3 : -3), top - 14, 1, 2, 's');
+                if (t % 4 == 2) p.Raw(x + 2 * dir, top - 14, 'l');
+            }
+            if (pose == Pose.Salute && t > 0)
+            {
+                p.Raw(x + 3 * dir, top - 20, 's');
+                p.Raw(x + 4 * dir, top - 19, m.C);
+                p.Raw(x + 4 * dir, top - 18, m.C);
+                p.Raw(x + 3 * dir, top - 17, m.C);
+            }
 
+            var fuss = pose == Pose.Bag;
             if (m.Bag == 1)
             {
-                Box(x + (right ? 3 : -7), top - 8, 5, 4, 'u');
-                Box(x + (right ? 4 : -6), top - 9, 3, 1, 'u');
+                // the suitcase is put on the ground
+                var low = fuss ? Math.Min(4, t) : 0;
+                Box(x + (right ? 3 : -7), top - 8 + low, 5, 4, 'u');
+                Box(x + (right ? 4 : -6), top - 9 + low, 3, 1, 'u');
             }
             if (m.Bag == 2)
             {
-                Box(x + (right ? -6 : 2), top - 13, 4, 6, 'm');
-                Box(x + (right ? -5 : 3), top - 14, 2, 1, 'v');
+                var high = fuss && t % 6 == 1 ? 1 : 0;
+                Box(x + (right ? -6 : 2), top - 13 - high, 4, 6, 'm');
+                Box(x + (right ? -5 : 3), top - 14 - high, 2, 1, 'v');
             }
             if (m.Bag == 3)
             {
-                for (var j = 0; j < 11; j++) p.Raw(x + 5 * dir, y - 11 + j, 'u');
-                Box(x + 4 * dir - (right ? 0 : 1), y - 12, 2, 1, 'u');
+                var high = fuss && odd && t < 8 ? 2 : 0;
+                for (var j = 0; j < 11; j++) p.Raw(x + 5 * dir, y - 11 + j - high, 'u');
+                Box(x + 4 * dir - (right ? 0 : 1), y - 12 - high, 2, 1, 'u');
             }
             if (m.Bag == 4)
             {
@@ -82,22 +108,26 @@ namespace PacketsPlease.Scene
         public static Layer Movers(Stage s)
         {
             var p = new Layer(340, 54);
-            var folk = new List<(int x, int y, Man man, int dir, int phase)>();
+            var folk = new List<(int x, int y, Man man, int dir, int phase, Pose pose, int t)>();
+            void Add(double x, double y, Man man, int dir, int phase, Pose pose = Pose.None, int t = 0, int low = 0) => folk.Add(((int)Draw.Round(x * 2), (int)Draw.Round(y * 2) + low, man, dir, phase, pose, t));
             foreach (var q in s.Line)
             {
                 if (q.T > 330) continue;
                 var (x, y, dir) = QueueAt(q.T);
-                folk.Add(((int)Draw.Round(x * 2), (int)Draw.Round(y * 2) + q.I * 7 % 3, Men[Who(q.I)], dir, q.Go ? Pace(-q.T + 900, Who(q.I)) : -1));
+                Add(x, y, Men[Who(q.I)], dir, q.Go ? Pace(-q.T + 900, Who(q.I)) : -1, q.Pose, q.Since, q.I * 7 % 3);
             }
             foreach (var q in s.Outs)
             {
                 var (x, y) = RoadAt(q.D, Goal(q.I));
-                folk.Add(((int)Draw.Round(x * 2), (int)Draw.Round(y * 2), Men[Who(q.I)], 1, Pace(q.D, 0)));
+                Add(x, y, Men[Who(q.I)], 1, Pace(q.D, 0));
             }
-            var guard = Men[Men.Length - 1];
-            folk.Add((338, 60, guard, -1, -1));
-            folk.Add((430, 60, guard, -1, -1));
-            foreach (var f in folk.OrderBy(f => f.y)) Walker(p, f.x, f.y, f.man, f.dir, f.phase);
+            foreach (var q in s.Gone)
+            {
+                var (x, y) = AwayAt(q);
+                Add(x, y, Men[Who(q.I)], -1, Pace(q.D, 0));
+            }
+            foreach (var g in s.Guards) Add(g.X, g.Y, Guards[g.K], g.Dir, g.Go ? Pace(g.D, 0) : -1, g.Pose, g.Since);
+            foreach (var f in folk.OrderBy(f => f.y)) Walker(p, f.x, f.y, f.man, f.dir, f.phase, f.pose, f.t);
 
             // whoever has entered the booth is hidden by its wall
             for (var y = 52; y < 108; y++)
@@ -248,6 +278,8 @@ namespace PacketsPlease.Scene
                 p.Put(CoverArt(k), left, Py - 2);
             }
 
+            // the refusal stays on its page while the cover closes over it
+            if (s.Bad.Length > 0 && f != null && f.Back) StampInk(p, s.Bad, left + 30, Py + 18, 'R', -0.05, 'p');
             if (f != null) TurnPage(p, f, turn, left, f.Cover ? CoverArt(k) : Page(q.Spread, 1), f.Cover ? InsideArt(k) : Page(f.To, 0));
             if (s.Bad.Length > 0 && open && f == null) StampInk(p, s.Bad, left + 30, Py + 18, 'R', -0.05, 'p');
             return p;
