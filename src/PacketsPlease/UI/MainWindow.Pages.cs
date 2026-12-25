@@ -183,7 +183,7 @@ namespace PacketsPlease.UI
             Letters.Draw(g, Core.Installer.Title, 270, 194, 24, 28, Inks.Rgb(Inks.PaperText));
             var version = "версия " + Core.Installer.OwnVersion;
             Letters.Draw(g, version, 646 - Letters.Width(version, 18), 196, 18, 26, Inks.Rgb(Inks.PaperSoft));
-            Lines(g, "Возвращает YouTube и Discord, если их блокируют. Сама находит рабочую стратегию обхода и меняет её, когда она перестаёт работать.", 270, 224, 20, 22, 376, Inks.PaperText);
+            Lines(g, "Просто оболочка для обхода блокировок на основе Zapret. Сама подбирает стратегию для YouTube и Discord и меняет её, если та перестала работать.", 270, 224, 20, 22, 376, Inks.PaperText);
             Box(g, Inks.PaperLine, 270, 298, 376, 1);
             foreach (var link in Links)
             {
@@ -198,8 +198,8 @@ namespace PacketsPlease.UI
                             var c = Booklet[j][i];
                             if (c != '.') Box(g, c == 'd' ? 0x3E1512 : c == 'r' ? (hot != 0 ? 0x9C3A2E : 0x7E2A22) : c == 'g' ? 0xD0A23E : 0xE9DFB8, 272 + i * 2, link.Y + 11 + j * 2, 2, 2);
                         }
-                    Lines(g, "Вид кабинки вдохновлён игрой", 314, link.Y + 8, 18, 20, 330, Inks.PaperSoft);
-                    float x = 314 + Letters.Width("Вид кабинки вдохновлён игрой ", 18);
+                    Lines(g, "Вся сцена вдохновлена игрой", 314, link.Y + 8, 18, 20, 330, Inks.PaperSoft);
+                    float x = 314 + Letters.Width("Вся сцена вдохновлена игрой ", 18);
                     Under(g, link.Name, x, link.Y + 8, 18, 20, ink);
                     Lines(g, "С игрой и её автором программа не связана", 314, link.Y + 28, 18, 20, 330, Inks.PaperSoft);
                     continue;

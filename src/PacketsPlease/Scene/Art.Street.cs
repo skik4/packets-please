@@ -296,9 +296,9 @@ namespace PacketsPlease.Scene
         }
 
         /// <summary>x, y are the feet in pixels; four phases of a step, the standing leg stays in place</summary>
-        public static int Who(int i) => Cast[(i % 16 + 16) % 16];
+        public static int Who(int i) => Cast[(i % Cast.Length + Cast.Length) % Cast.Length];
 
-        public static int Goal(int i) => (new[] { 0, 1, 0, 1, 1, 0, 1, 0 })[Who(i)];
+        public static int Goal(int i) => Goals[Who(i)];
 
         /// <summary>a winding queue: t is the distance to the booth door</summary>
         public static (double x, double y, int dir) QueueAt(double t) => t <= 102 ? (116 - t, 46, 1)

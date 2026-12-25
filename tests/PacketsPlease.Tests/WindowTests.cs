@@ -292,11 +292,13 @@ namespace PacketsPlease.Tests
             Check.That(longest > 0 && longest <= 55, "ticks from the stamp to the empty desk: " + longest);
             Check.That(blinks > 60 && looks > 25 && breaths > 150, "in five minutes: blinks " + blinks + ", looks aside " + looks + ", breaths " + breaths);
             // the seam between the head and the shoulders leaves no holes
-            for (var k = 0; k < 8; k++)
+            for (var k = 0; k < Art.Folk.Length; k++)
                 foreach (var turn in new[] { -1, 0, 1 })
                 {
                     var art = Art.Alive(Art.Person(k), k, turn, true);
-                    for (var y = 40; y < art.Length; y++) Check.That(art[y][Art.Hx * 2] != '.', "person " + k + ": a hole at " + y);
+                    var top = Array.FindIndex(art, r => r[Art.Hx * 2] != '.');
+                    Check.That(top < 60, "person " + k + ": no head");
+                    for (var y = Math.Max(40, top); y < art.Length; y++) Check.That(art[y][Art.Hx * 2] != '.', "person " + k + ": a hole at " + y);
                 }
         }
 
@@ -379,17 +381,111 @@ namespace PacketsPlease.Tests
             }
         }
 
+        [Test("the clock shows the real time and day, the year stays 1982, it goes on while the scene stands still")]
+        public static void Clock()
+        {
+            string Look(DateTime now) => string.Join("\n", Art.Clock(now).Grid.Select(r => new string(r)));
+            var evening = new DateTime(2026, 12, 25, 19, 40, 0);
+            // 25 December is a working day in 2028 too
+            Check.Same(Look(evening), Look(evening.AddYears(2)), "the year has changed;");
+            Check.That(Look(evening) != Look(evening.AddDays(1)), "the calendar shows the same day");
+            Check.Same(1440, Enumerable.Range(0, 1440).Select(i => Look(evening.Date.AddMinutes(i))).Distinct().Count(), "different pictures in a day;");
+
+            using (var window = new MainWindow(new Shell()) { Time = () => evening })
+            {
+                window.Stage.Calm = true;
+                window.Apply(Now(Mode.Off, false, false));
+                window.Strike();
+                using (var before = window.Picture())
+                {
+                    evening = evening.AddMinutes(7);
+                    window.Strike();
+                    using (var after = window.Picture())
+                    {
+                        var changed = new List<Point>();
+                        for (var y = 0; y < before.Height; y++)
+                            for (var x = 0; x < before.Width; x++)
+                                if (before.GetPixel(x, y) != after.GetPixel(x, y)) changed.Add(new Point(x, y));
+                        Check.That(changed.Count > 5, "the clock stands still");
+                        Check.That(changed.All(q => q.X > before.Width * 50 / 680 && q.X < before.Width * 88 / 680 && q.Y > before.Height * 290 / 476 && q.Y < before.Height * 308 / 476), "not only the flaps have changed");
+                    }
+                }
+            }
+        }
+
+        [Test("every visitor has a passport, a paper and something to say, and does not come again too soon")]
+        public static void Visitors()
+        {
+            var all = Art.Folk.Length;
+            Check.Same(24, all, "visitors:");
+            foreach (var (name, count) in new[] { ("Lat", Art.Lat.Length), ("Home", Art.Home.Length), ("Brings", Art.Brings.Length), ("Goals", Art.Goals.Length), ("Thanks", Stage.Thanks.Length), ("Regrets", Stage.Regrets.Length) })
+                Check.Same(all, count, name + ":");
+            Check.Same(all, Art.Folk.Select(f => f.Name).Distinct().Count(), "different names:");
+            for (var k = 0; k < all; k++)
+            {
+                var name = Art.Folk[k].Name;
+                Check.That(int.Parse(Art.Folk[k].Year) < Art.Year - 10, name + " is too young");
+                Check.That(Art.Lat[k].Length <= 14, name + ": the surname does not fit the passport");
+                Check.That(name.All(c => c == ' ' || Draw.Font.ContainsKey(c)), name + ": no letter in the font");
+                foreach (var line in new[] { Stage.Thanks[k], Stage.Regrets[k] })
+                    Check.That(Letters.Width(line, 18) + 18 <= 216, name + ": the bubble leaves the window: " + line);
+            }
+            var cast = Art.Cast;
+            for (var k = 0; k < all; k++) Check.Same(cast.Length / all, cast.Count(c => c == k), Art.Folk[k].Name + " in the queue:");
+            for (var i = 0; i < cast.Length; i++)
+                for (var j = 1; j < 10; j++) Check.That(cast[i] != cast[(i + j) % cast.Length], Art.Folk[cast[i]].Name + " comes again after " + j);
+        }
+
+        [Test("the visitor in dark glasses leaves a red pill in the tray until he takes his papers back, and never smiles")]
+        public static void Pill()
+        {
+            var s = new Stage { Pass = null };
+            Check.That(Art.Pill(s) == null, "a pill without papers");
+            for (var i = 0; i < Art.Cast.Length; i++)
+            {
+                s.Pass = new Passport { I = i };
+                Check.Same(Art.Who(i) == Art.Cipher, Art.Pill(s) != null, "visitor " + i + ": the pill in the tray");
+            }
+            string Face(int who, string mood) => string.Join("\n", Art.Person(who, mood).Select(r => new string(r)));
+            Check.Same(Face(Art.Cipher, "flat"), Face(Art.Cipher, "good"), "he smiles;");
+            Check.That(Face(0, "flat") != Face(0, "good"), "nobody smiles");
+
+            // a whole shift: while his papers are here, the pill is here too
+            s = new Stage();
+            s.Jump(Mode.On);
+            int came = 0, left = 0;
+            bool lay = false;
+            for (var i = 0; i < 40000 && left < 2; i++)
+            {
+                s.Tick();
+                var lies = Art.Pill(s) != null;
+                if (lies && !lay) came++;
+                if (!lies && lay)
+                {
+                    left++;
+                    Check.That(s.Pass == null, "the pill is gone before the papers");
+                }
+                lay = lies;
+            }
+            Check.That(came > 0 && left > 0, "he came " + came + " times and left " + left);
+        }
+
         [Test("every dot of every layer has a colour")]
         public static void Colours()
         {
             var layers = new List<(string, char[][], int[])> { ("desk", Art.Desk().Grid, Palette.Desk), ("booth", Art.Booth().Grid, Palette.Booth), ("corridor", Art.Corridor().Grid, Palette.Corridor), ("shutter", Art.Shutter(1).Grid, Palette.Shutter), ("street", Art.Street(true, true, 'k').Grid, Palette.Street) };
-            for (var k = 0; k < 8; k++)
+            for (var k = 0; k < Art.Folk.Length; k++) layers.Add(("person " + k, Art.Person(k), Palette.Person(k)));
+            for (var day = new DateTime(2028, 1, 1); day.Year == 2028; day = day.AddDays(1)) layers.Add(("calendar " + day.ToString("MM-dd"), Art.Clock(day).Grid, Palette.Booth));
+            for (var k = 0; k < Art.Folk.Length; k++)
             {
-                layers.Add(("person " + k, Art.Person(k), Palette.Person(k)));
                 layers.Add(("cover " + k, Art.CoverArt(k), Palette.PassportOf(k)));
                 layers.Add(("visa " + k, Art.PageArt(Art.Visa, 0, k, Stage.Yes), Palette.PassportOf(k)));
-                layers.Add(("paper " + k, Art.PaperArt(k, k, 3, "ALT2", Stage.No, 24), Palette.Papers));
+                layers.Add(("paper " + k, Art.PaperArt(k % 8, k, 3, "ALT2", Stage.No, 24), Palette.Papers));
+                layers.Add(("brought " + k, Art.PaperArt(Art.Brings[k], k), Palette.Papers));
+                layers.Add(("photo " + k, Art.PageArt(Art.Visa, 1, k), Palette.PassportOf(k)));
             }
+            var cipher = Array.IndexOf(Art.Cast, Art.Cipher);
+            layers.Add(("pill", Art.Pill(new Stage { Pass = new Passport { I = cipher } }).Grid, Palette.Booth));
             foreach (var (name, grid, colors) in layers)
             {
                 var missing = grid.SelectMany(r => r).Where(c => c != '.' && colors[c] == 0).Distinct().ToArray();

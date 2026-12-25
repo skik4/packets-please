@@ -74,7 +74,7 @@ namespace PacketsPlease.Scene
                         StampInk(p, ink, 29, 18, ink == Stage.No ? 'R' : 'I', ink == Stage.No ? -0.05 : 0.04);
                     }
                     p.Word("ЦЕЛЬ", 4, 33, 's', 0.5);
-                    p.Word((new[] { "ВИДЕО", "ГОЛОС" })[Goal(k)], 20, 33, 't', 0.5);
+                    p.Word((new[] { "ВИДЕО", "ГОЛОС" })[Goals[k]], 20, 33, 't', 0.5);
                     p.Rect(19, 37.5, 34, 0.5, 'r');
                     p.Word("СРОК", 4, 40, 's', 0.5);
                     p.Word("БЕЗ СРОКА", 20, 40, 't', 0.5);
@@ -102,12 +102,12 @@ namespace PacketsPlease.Scene
                     p.Word("ПОЛ", 33, 43, 's', 0.5);
                     p.Word(f.Lady ? "Ж" : "М", 45, 43, 't', 0.5);
                     p.Word("КУДА", 33, 50, 's', 0.5);
-                    p.Word((new[] { "YOUTUBE", "DISCORD" })[Goal(k)], 33, 55, 't', 0.5);
+                    p.Word((new[] { "YOUTUBE", "DISCORD" })[Goals[k]], 33, 55, 't', 0.5);
                     p.Word(f.Name, 5, 64, 't', 0.5);
                     p.Rect(5, 69, 50, 0.5, 'r');
                     p.Rect(3, 72, 54, 11, 'q');
-                    p.Word("P<" + Lat[k] + "<<<<<<<<<".Substring(Lat[k].Length - 6), 5, 73.5, 's', 0.5, 6);
-                    p.Word(f.Year + "<" + (k * 7919 + 10243) + "<<<0", 5, 78, 's', 0.5, 6);
+                    p.Word(("P<" + Lat[k]).PadRight(17, '<'), 5, 73.5, 's', 0.5, 6);
+                    p.Word(f.Year + "<" + (k * 7919 % 89000 + 10243) + "<<<0", 5, 78, 's', 0.5, 6);
                     return p.Grid;
                 }
                 // pages to check: each has its own stamps, marks and stickers
@@ -525,7 +525,7 @@ namespace PacketsPlease.Scene
                     else
                     {
                         p.Word(f.Name, x, y + 1, q, 0.5);
-                        p.Word((new[] { "В YOUTUBE", "В DISCORD" })[Goal(k)], x, y + 7, c, 0.5);
+                        p.Word((new[] { "В YOUTUBE", "В DISCORD" })[Goals[k]], x, y + 7, c, 0.5);
                     }
                 }
                 if (kind == 0)

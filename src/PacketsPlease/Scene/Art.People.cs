@@ -66,6 +66,8 @@ namespace PacketsPlease.Scene
                     return t < 0 ? 0 : t < 1 ? 10 + (f.Sh - 10) * (1 - Pow(1 - t, 1.9)) : f.Sh + (y - y0 - 9) * 0.35;
                 }
                 double wave(double x, double y, double n) => Sin(x * n + Sin(y * 0.16) * 1.6);
+                var sitter = new Sitter { P = p, F = f, W = W, H = H, Cy = cy, Y0 = y0, Neck = lady ? 6.6 : f.Fat != 0 ? 11 : 8.4, Eyes = cy - 2.2, Mouth = cy + H * f.Mouth[1], Edge = edge, Shoulder = shoulder };
+                HairBehind(sitter);
                 // hair and scarf behind the head
                 if (hat == "beret")
                 {
@@ -85,10 +87,10 @@ namespace PacketsPlease.Scene
                 }
                 if (hat == "bun")
                 {
-                    p.Ramp(Hx - 9, 2, 18, 14, "jklm", (x, y) =>
+                    p.Ramp(Hx - 9, 2 + f.Dy, 18, 14, "jklm", (x, y) =>
                     {
-                        double d = x - Hx, k = Hypot(d / 7.6, (y - 9) / 6.4);
-                        return k > 1 ? double.NaN : 0.85 - (d + 7) / 18 - (y - 5) / 26 + (Sin(d * 1.1 + (y - 9) * 0.9) > 0.7 ? -0.25 : 0);
+                        double d = x - Hx, v = y - f.Dy, k = Hypot(d / 7.6, (v - 9) / 6.4);
+                        return k > 1 ? double.NaN : 0.85 - (d + 7) / 18 - (v - 5) / 26 + (Sin(d * 1.1 + (v - 9) * 0.9) > 0.7 ? -0.25 : 0);
                     });
                 }
                 if (hat == "ushanka")
@@ -99,8 +101,8 @@ namespace PacketsPlease.Scene
                         return a > hw || v > 17 + Sin(d * 1.3) * 0.9 ? double.NaN : (d < 0 ? 0.62 : 0.3) + Fur(d, v) * 0.3;
                     });
                 }
-                // neck
                 double nk = lady ? 6.6 : f.Fat != 0 ? 11 : 8.4;
+                // neck
                 p.Ramp(Hx - nk, cy + H * 0.6, nk * 2, 26, "abcde", (x, y) =>
                 {
                     double d = x - Hx, cast = cy + H + 2.6 - Pow(d + 2, 2) * 0.05;
@@ -245,12 +247,14 @@ namespace PacketsPlease.Scene
                 }
                 if (f.Body == "rich")
                 {
-                    p.Area(Hx - 2, y0 + 15, 14, 5, (x, y) =>
+                    p.Area(Hx + 1, y0 + 10, 15, 6, (x, y) =>
                     {
-                        double d = x - Hx, v = y - y0 - 15;
-                        return Abs(v - 1 - Sin(d * 0.28) * 2.2) < 0.45 && Floor(d * 2) % 2 == 0 ? 'p' : '\0';
+                        // the chain of a pocket watch
+                        double d = x - Hx, v = y - y0 - 10;
+                        return Abs(v - 1 - Sin((d - 1) * 0.22) * 3.4) < 0.5 ? Floor(d * 2) % 3 == 2 ? 'n' : 'p' : '\0';
                     });
                 }
+                if (f.Body == "fur") p.Rect(Hx - nk + 1, y0 - 1.5, nk * 2 - 2, 3.5, 'a');
                 if (f.Body == "quilt")
                 {
                     p.Area(Hx - 48, y0 + 5, 96, 20, (x, y) =>
@@ -299,6 +303,9 @@ namespace PacketsPlease.Scene
                         return k < 2.2 ? (k > 1.5 ? 'p' : x < Hx ? 'p' : 'n') : '\0';
                     });
                 }
+                sitter.Lapel = lapel;
+                sitter.Shirt = plain;
+                Clothes(sitter);
                 if (f.Double)
                 {
                     p.Ramp(Hx - 14, cy + H - 5, 28, 9, "abcde", (x, y) =>
@@ -308,7 +315,7 @@ namespace PacketsPlease.Scene
                     });
                 }
                 // ears
-                if (!lady && hat != "ushanka")
+                if ((!lady || hat == "crest" || hat == "ponytail") && hat != "ushanka" && hat != "pilot")
                 {
                     foreach (var (s, c, e, r) in new (double, char, char, char)[] { (-1, 'd', 'b', 'c'), (1, 'b', 'a', 'a') })
                     {
@@ -320,7 +327,7 @@ namespace PacketsPlease.Scene
                     }
                 }
                 // face: the slope of the surface towards the light, five even tones
-                double brim = hat switch { "fedora" => 0.42, "cap" => 0.36, "scarf" => 0.2, "beret" => 0.2, "bowler" => 0.4, "ushanka" => 0.3, "bun" => 0.1, "beard" => 0, _ => 0 }, brimY = hat switch { "fedora" => -0.36, "bowler" => -0.4, "cap" => -0.38, "ushanka" => -0.36, "scarf" => -0.5, "beret" => -0.42, "bun" => -0.62, "beard" => -9, _ => 0 };
+                double brim = hat switch { "fedora" => 0.42, "scarf" => 0.2, "beret" => 0.2, "bowler" => 0.4, "ushanka" => 0.3, "bun" => 0.1, "beard" => 0, "panama" => 0.34, _ => 0 }, brimY = hat switch { "fedora" => -0.36, "bowler" => -0.4, "ushanka" => -0.36, "scarf" => -0.5, "beret" => -0.42, "bun" => -0.62, "beard" => -9, "panama" => -0.4, _ => 0 };
                 p.Ramp(Hx - W - 1, cy - H, W * 2 + 2, H * 2 + 0.5, "abcde", (i, y1) =>
                 {
                     double x = i - Hx + 0.25, y = y1 - cy, v = y / H, u = x / W;
@@ -467,7 +474,7 @@ namespace PacketsPlease.Scene
                     });
                 }
                 // mouth
-                double mw = f.Mouth[0], bend = mood == "good" ? -1.2 : mood == "bad" ? 1.3 : f.Lady ? -0.1 : 0.3;
+                double mw = f.Mouth[0], bend = f.Stern ? 0.2 : mood == "good" ? -1.2 : mood == "bad" ? 1.3 : f.Lady ? -0.1 : 0.3;
                 p.Area(Hx - mw - 1.5, my - 3, mw * 2 + 3, 8, (x, y) =>
                 {
                     double a = (x + 0.25 - Hx - 0.2) / mw, A = Abs(a), c = 1 - a * a, d = y + 0.25 - my - bend * a * a;
@@ -553,26 +560,6 @@ namespace PacketsPlease.Scene
                         double d = x - Hx, a = Abs(d), mid = my - 2.6 + (a < 7 ? a * 0.22 : 1.54 - (a - 7) * 0.75), t = a < 1 ? 0.8 : a < 8 ? 1.9 - Abs(a - 4) * 0.12 : 1.5 - (a - 8) * 0.28;
                         return a > 12 || Abs(y - mid) > t ? double.NaN : y < mid - t * 0.35 && d < 4 ? 0.95 : d < 0 ? 0.55 : 0.2;
                     });
-                }
-                if (hat == "cap")
-                {
-                    side(-12, -1, 2.8, 'k', 'j');
-                    p.Ramp(Hx - 25, T - 9, 50, 17, "jklm", (x, y) =>
-                    {
-                        double d = (x - Hx + 1) / 22.8, e = (y - T - 3) / 11;
-                        if (d * d + e * e >= 1 && !(y > T + 2 && y < T + 6 && Abs(d) < 0.95) || y > T + 6)
-                        {
-                            return double.NaN;
-                        }
-                        bool seam = Abs(d * 0.95 - (y - T + 8) * 0.018 * Sign(d)) % 0.42 < 0.025;
-                        return seam ? 0.1 : d < -0.62 ? 0.62 : d < -0.05 && e < -0.05 ? 0.9 : d < 0.36 ? 0.6 : d < 0.72 ? 0.32 : 0.08;
-                    });
-                    p.Ramp(Hx - 20, T + 5, 40, 7, "jklm", (x, y) =>
-                    {
-                        double d = (x - Hx) / 19.4, low = T + 5.4 + 5.4 * Sqrt(Max(0, 1 - d * d));
-                        return y > low || Abs(d) > 1 ? double.NaN : y < T + 5.8 ? 0.05 : y > low - 0.7 ? 0.8 : y > low - 1.8 ? 0.05 : d < 0 ? 0.55 : 0.3;
-                    });
-                    p.Rect(Hx - 2, T - 8.5, 3, 1.5, 'l');
                 }
                 if (hat == "scarf")
                 {
@@ -744,6 +731,7 @@ namespace PacketsPlease.Scene
                     p.Line(Hx - f.Gap - 5, ey - 0.6, Hx - W, ey - 1.4, 0.6, 'o');
                     p.Line(Hx + f.Gap + 5, ey - 0.6, Hx + W, ey - 1.4, 0.6, 'n');
                 }
+                HairInFront(sitter);
                 return p.Grid;
             });
         }

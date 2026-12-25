@@ -30,7 +30,10 @@ namespace PacketsPlease.Scene
             }
         }
 
-        readonly Held movers = new Held(), leaving = new Held(), guest = new Held(), shutter = new Held(), counter = new Held(), brought = new Held(), passport = new Held(), trial = new Held();
+        readonly Held movers = new Held(), leaving = new Held(), guest = new Held(), shutter = new Held(), counter = new Held(), brought = new Held(), passport = new Held(), trial = new Held(), clock = new Held();
+
+        /// <summary>What the clock on the counter goes by.</summary>
+        public Func<DateTime> Time = () => DateTime.Now;
 
         /// <param name="desk">Draw the papers and stamps: the settings and domains sheets cover them.</param>
         public void Compose(Stage s, bool youtube, bool discord, bool desk)
@@ -70,6 +73,11 @@ namespace PacketsPlease.Scene
             if (s.Guest != null) Person(guest, s.Guest, s.Mood, s.Marks > 0 ? "down" : s.Eyes, s.Marks > 0 ? 0 : s.Turn, s.Inhale);
             if (s.Shutter > 0) Blit(shutter.Get(s.Shutter.ToString("R"), () => Art.Shutter(s.Shutter)), Palette.Shutter, 0, BoothTop, right, Height);
             Blit(Art.Booth(), Palette.Booth, 0, BoothTop, right, Height);
+            var now = Time();
+            Blit(clock.Get(now.ToString("MMddHHmm") + now.DayOfWeek, () => Art.Clock(now)), Palette.Booth, 0, BoothTop, right, Height);
+            Blit(Art.OnCounter(), Palette.Booth, 0, BoothTop, right, Height);
+            var pill = Art.Pill(s);
+            if (pill != null) Blit(pill, Palette.Booth, 0, BoothTop, right, Height);
             if (s.Pass != null && s.Pass.X < -128) Blit(counter.Get(s.Pass.I + " " + s.Pass.X, () => Art.Counter(s)), Palette.PassportOf(Art.Who(s.Pass.I)), 0, BoothTop, right, Height);
         }
 

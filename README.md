@@ -1,6 +1,6 @@
 # Packets, Please
 
-A small Windows window that gets YouTube and Discord past blocking. It runs the ready-made [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) build by Flowseal, version 2.0 and newer: the program downloads it, starts it, finds a working strategy and keeps it up to date.
+A simple Windows front end for getting past the blocking of YouTube and Discord, based on [zapret](https://github.com/bol-van/zapret2). It runs the ready-made [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) build by Flowseal, version 2.0 and newer: the program downloads it, starts it, finds a working strategy and keeps it up to date.
 
 ![The program window: a checkpoint booth with the bypass turned on](docs/window.png)
 
@@ -97,7 +97,7 @@ The pictures of the scene in `src\PacketsPlease\Scene\Art.*.cs` come from the pr
 
 ## Credits
 
-This is an independent hobby project. It is not affiliated with Flowseal or with the game Papers, Please and its author: the mood of the window is inspired by the game, but everything is drawn from scratch.
+This is an independent hobby project. It is not affiliated with Flowseal or with the game Papers, Please and its author: the whole scene is inspired by the game, but everything is drawn from scratch.
 
 The bypass itself is made by [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) and [zapret2](https://github.com/bol-van/zapret2), packet capture by [WinDivert](https://github.com/basil00/WinDivert). The font is Handjet. The licenses are in [THIRD-PARTY.txt](THIRD-PARTY.txt).
 

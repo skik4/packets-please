@@ -24,6 +24,9 @@ namespace PacketsPlease.Tests
             return s;
         }
 
+        // the place of a visitor in the queue
+        static int Turn(int who) => Array.IndexOf(Art.Cast, who);
+
         static char[][] Draw(string[] a)
         {
             int N(int i) => int.Parse(a[i]);
@@ -41,12 +44,12 @@ namespace PacketsPlease.Tests
                 case "page": return Art.PageArt(N(1), N(2), N(3), "");
                 case "paper": return Art.PaperArt(N(1), N(2));
                 case "named": return Art.PaperArt(N(1), N(2), N(3), a[4], T(5), 24);
-                case "flip": return Art.Passport(Desk(s => s.Pass = new Passport { I = 5, Spread = N(1), Flip = new Flip { To = N(2), I = N(3), Cover = a[4] == "1", Back = a[5] == "1" } })).Grid;
-                case "open": return Art.Passport(Desk(s => { s.Pass = new Passport { I = 3, Spread = Art.Visa, Ink = "ПРОПУЩЕНО" }; s.Marks = 2; })).Grid;
-                case "barred": return Art.Passport(Desk(s => { s.Pass = new Passport { I = 3, Spread = 1 }; s.Bad = "ЗАКРЫТО"; })).Grid;
-                case "closed": return Art.Passport(Desk(s => s.Pass = new Passport { I = 3, X = -40.5 })).Grid;
-                case "counter": return Art.Counter(Desk(s => s.Pass = new Passport { I = 3, X = -160 })).Grid;
-                case "brought": return Art.Brought(Desk(s => s.Pass = new Passport { I = 3, Ex = -20 })).Grid;
+                case "flip": return Art.Passport(Desk(s => s.Pass = new Passport { I = Turn(5), Spread = N(1), Flip = new Flip { To = N(2), I = N(3), Cover = a[4] == "1", Back = a[5] == "1" } })).Grid;
+                case "open": return Art.Passport(Desk(s => { s.Pass = new Passport { I = Turn(3), Spread = Art.Visa, Ink = "ПРОПУЩЕНО" }; s.Marks = 2; })).Grid;
+                case "barred": return Art.Passport(Desk(s => { s.Pass = new Passport { I = Turn(3), Spread = 1 }; s.Bad = "ЗАКРЫТО"; })).Grid;
+                case "closed": return Art.Passport(Desk(s => s.Pass = new Passport { I = Turn(3), X = -40.5 })).Grid;
+                case "counter": return Art.Counter(Desk(s => s.Pass = new Passport { I = Turn(3), X = -160 })).Grid;
+                case "brought": return Art.Brought(Desk(s => s.Pass = new Passport { I = Turn(3), Ex = -20 })).Grid;
                 case "trial":
                     return Art.Trial(Desk(s =>
                     {

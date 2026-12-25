@@ -54,7 +54,9 @@ namespace PacketsPlease.Scene
             // the legs stay where they are, the body leans, the head turns, bends down or cranes forward
             int lean = pose == Pose.Sway || pose == Pose.Peek ? dir : 0, crane = pose == Pose.Peek ? dir * 2 : lean, nod = pose == Pose.Watch && t > 0 ? 1 : 0;
             var facing = pose == Pose.Look && t > 0 ? !right : right;
-            var rows = m.H.Concat(Body[m.B]).ToArray();
+            // teenagers are shorter: the body, not the legs
+            var rows = m.H.Concat(Body[m.B].Where((r, i) => i < 5 || i >= 5 + m.Short)).ToArray();
+            top += m.Short;
             for (var j = rows.Length - 1; j >= 0; j--)
                 for (var i = 0; i < 11; i++)
                 {
@@ -95,6 +97,38 @@ namespace PacketsPlease.Scene
                 var high = fuss && odd && t < 8 ? 2 : 0;
                 for (var j = 0; j < 11; j++) p.Raw(x + 5 * dir, y - 11 + j - high, 'u');
                 Box(x + 4 * dir - (right ? 0 : 1), y - 12 - high, 2, 1, 'u');
+            }
+            if (m.Bag == 5)
+            {
+                // a skateboard under the arm
+                Box(x + (right ? 3 : -6), top - 14, 4, 11, 'T');
+                Box(x + (right ? 4 : -5), top - 15, 2, 13, 'T');
+                foreach (var j in new[] { -12, -6 }) Box(x + (right ? 3 : -6), top + j, 4, 1, 'O');
+            }
+            if (m.Bag == 6)
+            {
+                // a string bag with bottles
+                var high = fuss && odd ? 1 : 0;
+                p.Raw(x + 5 * dir, top - 10 - high, 'w');
+                Box(x + (right ? 4 : -6), top - 8 - high, 1, 5, 'n');
+                Box(x + (right ? 6 : -4), top - 8 - high, 1, 5, 'n');
+                Box(x + (right ? 3 : -7), top - 6 - high, 5, 3, 'n');
+                p.Raw(x + 5 * dir, top - 5 - high, 'w');
+            }
+            if (m.Bag == 7)
+            {
+                // a box of seedlings
+                Box(x + (right ? 3 : -8), top - 12, 6, 3, 'u');
+                foreach (var j in new[] { 0, 2, 4 }) Box(x + (right ? 3 : -8) + j + 1, top - 15 + j % 4 / 2, 1, 3, 'n');
+                Box(x + (right ? 3 : -8), top - 15, 2, 1, 'n');
+                Box(x + (right ? 7 : -4), top - 16, 2, 1, 'n');
+            }
+            if (m.Bag == 8)
+            {
+                // a table tennis bat
+                Box(x + (right ? 4 : -7), top - 13, 4, 4, 'h');
+                Box(x + (right ? 5 : -6), top - 14, 2, 6, 'h');
+                Box(x + (right ? 5 : -6), top - 8, 2, 2, 'Q');
             }
             if (m.Bag == 4)
             {
@@ -200,6 +234,24 @@ namespace PacketsPlease.Scene
             Drop(p, PaperArt(kind, k), Draw.Round(s.Pass.Ex) + (kind % 2 != 0 ? 6 : 4), 167 - Paper[kind].H);
             return p;
         }
+
+        /// <summary>The visitor in dark glasses.</summary>
+        public const int Cipher = 2;
+
+        /// <summary>He leaves a red pill in the tray under the window. It lies there until he takes his papers back.</summary>
+        public static Layer Pill(Stage s) => s.Pass == null || Who(s.Pass.I) != Cipher ? null : Memo("pill", () =>
+        {
+            const double x = 81, y = 98.6, half = 1.6, r = 1.3;
+            var p = new Layer(120, 116);
+            double Far(double u, double v) { var at = Clamp(u * 0.9 - v * 0.42, -half, half); return Hypot(u - at * 0.9, v + at * 0.42); }
+            p.Area(x - 5, y - 4, 11, 9, (u, v) =>
+            {
+                double a = u + 0.25 - x, b = v + 0.25 - y, side = a * 0.42 + b * 0.9;
+                if (Far(a, b) > r) return Far(a - 0.7, b - 0.9) <= r ? '1' : '\0';
+                return side > 0.6 ? 'r' : side < -0.1 && side > -0.8 && Abs(a) < half ? 'T' : 'R';
+            });
+            return p;
+        });
 
         /// <summary>Extra papers during a search: each has the number and the name of a strategy.</summary>
         public static Layer Trial(Stage s)

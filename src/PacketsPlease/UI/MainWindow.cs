@@ -57,7 +57,7 @@ namespace PacketsPlease.UI
         readonly Controller control;
         readonly Stage stage = new Stage();
         readonly Canvas canvas = new Canvas();
-        readonly Timer clock = new Timer { Interval = 50 };
+        readonly Timer clock = new Timer { Interval = 50 }, minute = new Timer();
         readonly TextBox domains = new TextBox { Multiline = true, BorderStyle = BorderStyle.None, Visible = false, AcceptsReturn = true, AccessibleName = "Мои домены, по одному в строке", BackColor = Inks.Rgb(Inks.Paper), ForeColor = Inks.Rgb(Inks.PaperText), WordWrap = false };
         readonly Dictionary<string, string> drawn = new Dictionary<string, string>();
 
@@ -76,6 +76,7 @@ namespace PacketsPlease.UI
         /// <summary>Tests: the scene is alive although the window is not on the screen.</summary>
         internal bool Rehearsal;
         internal bool Quiet;
+        internal Func<DateTime> Time { set => canvas.Time = value; }
         protected override bool ShowWithoutActivation => Quiet;
 
         public Page Page => page;
@@ -99,6 +100,7 @@ namespace PacketsPlease.UI
             domains.HandleCreated += (s, e) => FieldFont();
             domains.MouseWheel += (s, e) => SendMessage(domains.Handle, 0xB6, IntPtr.Zero, (IntPtr)(-Math.Sign(e.Delta) * 2));
             clock.Tick += (s, e) => Beat();
+            minute.Tick += (s, e) => Strike();
             var screen = System.Windows.Forms.Screen.PrimaryScreen.WorkingArea;
             Rescale(DpiOf(IntPtr.Zero));
             Location = new Point(screen.Left + (screen.Width - Width) / 2, screen.Top + (screen.Height - Height) / 2);
@@ -191,19 +193,34 @@ namespace PacketsPlease.UI
         {
             Redraw();
             if (Visible && WindowState != FormWindowState.Minimized && stage.Moving && !clock.Enabled) clock.Start();
+            if (Visible && WindowState != FormWindowState.Minimized && !minute.Enabled) Wind();
+        }
+
+        // the clock on the counter goes on while the scene stands still: one repaint at the start of every minute
+        void Wind()
+        {
+            var now = DateTime.Now;
+            minute.Interval = 60050 - now.Second * 1000 - now.Millisecond;
+            minute.Start();
+        }
+
+        internal void Strike()
+        {
+            if (!clock.Enabled) Redraw();
+            Wind();
         }
 
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
             if (Visible) Resume();
-            else { clock.Stop(); Opened?.Close(); }
+            else { clock.Stop(); minute.Stop(); Opened?.Close(); }
         }
 
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
-            if (WindowState == FormWindowState.Minimized) clock.Stop();
+            if (WindowState == FormWindowState.Minimized) { clock.Stop(); minute.Stop(); }
             else if (Visible && !clock.Enabled) Resume();
         }
 
@@ -494,6 +511,7 @@ namespace PacketsPlease.UI
             if (disposing)
             {
                 clock.Dispose();
+                minute.Dispose();
                 Opened?.Dispose();
                 frame?.Dispose();
                 frame = null;

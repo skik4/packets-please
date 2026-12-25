@@ -239,65 +239,7 @@ namespace PacketsPlease.Scene
                 p.Rect(0, 113.5, 120, 3.5, 'b');
                 p.Rect(0, 117, 120, 2, 'a');
                 p.Rect(0, 119, 120, 3, '1');
-                // telephone
-                p.Area(8, 101, 36, 7, (x, y) => x > 9 + (y - 101) * 0.4 && x < 42 - (y - 101) * 0.6 ? 'a' : '\0');
-                p.Area(9, 89, 28, 15, (x, y) =>
-                {
-                    double e = (103 - y) * 0.36, d = x - 23;
-                    if (Abs(d) > 13.5 - e)
-                    {
-                        return '\0';
-                    }
-                    return y > 102.5 ? 'u' : d < -11.5 + e ? 'w' : d > 8.5 - e ? 'u' : y < 90.5 ? 'w' : 'v';
-                });
-                p.Area(6, 82, 34, 10, (x, y) =>
-                {
-                    double d = Abs(x - 23), mid = 85 + Pow(d / 15, 4) * 2.4, t = d > 9.5 ? 3.4 : 1.7;
-                    if (d > 15.5 || Abs(y - mid - (d > 9.5 ? 0.9 : 0)) > t * Sqrt(Max(0.1, 1 - Pow(Max(0, d - 12) / 3.6, 2))))
-                    {
-                        return '\0';
-                    }
-                    return y < mid - t * 0.35 ? 'x' : y < mid + 0.3 ? 'w' : 'u';
-                });
-                p.Area(16, 89.5, 14, 13, (x, y) =>
-                {
-                    double dx = x - 22.8, dy = (y - 96) * 1.08, r = Hypot(dx, dy);
-                    if (r > 6)
-                    {
-                        return '\0';
-                    }
-                    if (r > 5.4)
-                    {
-                        return 'u';
-                    }
-                    if (r < 1.9)
-                    {
-                        return r < 1.2 ? 'x' : 'u';
-                    }
-                    double a = Atan2(dy, dx);
-                    if (Abs(r - 3.8) < 0.8 && Cos(a * 10) > 0.35 && !(a > 0.2 && a < 1.1))
-                    {
-                        return 'u';
-                    }
-                    return dx + dy < 0 ? 'x' : 'w';
-                });
-                // mug
-                p.Area(97, 103, 21, 4, (x, y) => Hypot((x - 106) / 9, (y - 104.5) / 2.2) < 1 ? 'a' : '\0');
-                p.Area(107, 93, 6, 9, (x, y) =>
-                {
-                    double r = Hypot((x - 107.5) / 4.6, (y - 97) / 4);
-                    return r < 1 && r > 0.62 ? 'n' : '\0';
-                });
-                p.Area(96, 90, 12.5, 15, (x, y) =>
-                {
-                    double low = 103 + Sqrt(Max(0, 1 - Pow((x - 102.2) / 6.2, 2))) * 1.6;
-                    return y > low ? '\0' : y > 97 && y < 99.5 ? (x > 105 ? 's' : 'r') : x < 97.5 ? 'n' : x < 101 ? 'o' : x < 105.5 ? 'n' : 'm';
-                });
-                p.Area(95.5, 88, 13.5, 5, (x, y) =>
-                {
-                    double r = Hypot((x - 102.2) / 6.3, (y - 90.4) / 1.9);
-                    return r > 1 ? '\0' : r > 0.8 ? 'o' : y < 90 ? '1' : '4';
-                });
+                PhoneAndMug(p);
                 // the lower panel with niches
                 p.Rect(0, 122, 120, 48, '3');
                 p.Rect(0, 122, 120, 0.5, '5');
@@ -372,6 +314,69 @@ namespace PacketsPlease.Scene
                     p.Line(88.8, y + 0.2, 91.8, y + 0.2, 0.5, 'x');
                 }
                 return p;
+            });
+        }
+
+        static void PhoneAndMug(Layer p)
+        {
+            // telephone
+            p.Area(8, 101, 36, 7, (x, y) => x > 9 + (y - 101) * 0.4 && x < 42 - (y - 101) * 0.6 ? 'a' : '\0');
+            p.Area(9, 89, 28, 15, (x, y) =>
+            {
+                double e = (103 - y) * 0.36, d = x - 23;
+                if (Abs(d) > 13.5 - e)
+                {
+                    return '\0';
+                }
+                return y > 102.5 ? 'u' : d < -11.5 + e ? 'w' : d > 8.5 - e ? 'u' : y < 90.5 ? 'w' : 'v';
+            });
+            p.Area(6, 82, 34, 10, (x, y) =>
+            {
+                double d = Abs(x - 23), mid = 85 + Pow(d / 15, 4) * 2.4, t = d > 9.5 ? 3.4 : 1.7;
+                if (d > 15.5 || Abs(y - mid - (d > 9.5 ? 0.9 : 0)) > t * Sqrt(Max(0.1, 1 - Pow(Max(0, d - 12) / 3.6, 2))))
+                {
+                    return '\0';
+                }
+                return y < mid - t * 0.35 ? 'x' : y < mid + 0.3 ? 'w' : 'u';
+            });
+            p.Area(16, 89.5, 14, 13, (x, y) =>
+            {
+                double dx = x - 22.8, dy = (y - 96) * 1.08, r = Hypot(dx, dy);
+                if (r > 6)
+                {
+                    return '\0';
+                }
+                if (r > 5.4)
+                {
+                    return 'u';
+                }
+                if (r < 1.9)
+                {
+                    return r < 1.2 ? 'x' : 'u';
+                }
+                double a = Atan2(dy, dx);
+                if (Abs(r - 3.8) < 0.8 && Cos(a * 10) > 0.35 && !(a > 0.2 && a < 1.1))
+                {
+                    return 'u';
+                }
+                return dx + dy < 0 ? 'x' : 'w';
+            });
+            // mug
+            p.Area(97, 103, 21, 4, (x, y) => Hypot((x - 106) / 9, (y - 104.5) / 2.2) < 1 ? 'a' : '\0');
+            p.Area(107, 93, 6, 9, (x, y) =>
+            {
+                double r = Hypot((x - 107.5) / 4.6, (y - 97) / 4);
+                return r < 1 && r > 0.62 ? 'n' : '\0';
+            });
+            p.Area(96, 90, 12.5, 15, (x, y) =>
+            {
+                double low = 103 + Sqrt(Max(0, 1 - Pow((x - 102.2) / 6.2, 2))) * 1.6;
+                return y > low ? '\0' : y > 97 && y < 99.5 ? (x > 105 ? 's' : 'r') : x < 97.5 ? 'n' : x < 101 ? 'o' : x < 105.5 ? 'n' : 'm';
+            });
+            p.Area(95.5, 88, 13.5, 5, (x, y) =>
+            {
+                double r = Hypot((x - 102.2) / 6.3, (y - 90.4) / 1.9);
+                return r > 1 ? '\0' : r > 0.8 ? 'o' : y < 90 ? '1' : '4';
             });
         }
     }
