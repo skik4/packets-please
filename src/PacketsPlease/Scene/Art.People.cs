@@ -4,10 +4,10 @@ using static PacketsPlease.Scene.Draw;
 
 namespace PacketsPlease.Scene
 {
-    /// <summary>Люди у окна: объём лица считается от света слева сверху.</summary>
+    /// <summary>People at the window: the volume of the face is computed from light coming from the upper left.</summary>
     static partial class Art
     {
-        /// <summary>мех: короткие косые пряди со сбитым ритмом</summary>
+        /// <summary>fur: short slanted strands with a broken rhythm</summary>
         public static double Fur(double x, double y)
         {
             double row = Floor(y / 1.5 + Sin(x * 0.31) * 0.9), cell = Floor((x + row * 1.37 + Sin(row * 4.1) * 2) / 2), n = Sin(row * 12.9898 + cell * 78.233) * 43758.5453;
@@ -47,7 +47,7 @@ namespace PacketsPlease.Scene
                     return t < 0 ? 0 : t < 1 ? 10 + (f.Sh - 10) * (1 - Pow(1 - t, 1.9)) : f.Sh + (y - y0 - 9) * 0.35;
                 }
                 double wave(double x, double y, double n) => Sin(x * n + Sin(y * 0.16) * 1.6);
-                // волосы и платок за головой
+                // hair and scarf behind the head
                 if (hat == "beret")
                 {
                     p.Ramp(26, 12, 48, 52, "jklm", (x, y) =>
@@ -80,7 +80,7 @@ namespace PacketsPlease.Scene
                         return a > hw || v > 17 + Sin(d * 1.3) * 0.9 ? double.NaN : (d < 0 ? 0.62 : 0.3) + Fur(d, v) * 0.3;
                     });
                 }
-                // шея
+                // neck
                 double nk = lady ? 6.6 : f.Fat != 0 ? 11 : 8.4;
                 p.Ramp(Hx - nk, cy + H * 0.6, nk * 2, 26, "abcde", (x, y) =>
                 {
@@ -95,7 +95,7 @@ namespace PacketsPlease.Scene
                 {
                     p.Line(Hx + 1, cy + H + 4, Hx + 0.5, y0 + 4, 0.5, 'a');
                 }
-                // плечи: ткань, шов рукава, складки
+                // shoulders: fabric, sleeve seam, folds
                 p.Ramp(Hx - 49, y0 - 1, 98, 80 - y0, "fghi", (x, y) =>
                 {
                     double d = x - Hx, hw = shoulder(y), t = y - y0;
@@ -288,7 +288,7 @@ namespace PacketsPlease.Scene
                         return Abs(d) > 13.4 * Sqrt(Max(0, 1 - Pow((v - 1) / 7, 2))) || v < 0 ? double.NaN : v > 6.2 ? 0.1 : v > 4.8 ? 0.35 : d < -3 ? 0.62 : d < 5 ? 0.42 : 0.12;
                     });
                 }
-                // уши
+                // ears
                 if (!lady && hat != "ushanka")
                 {
                     foreach (var (s, c, e, r) in new (double, char, char, char)[] { (-1, 'd', 'b', 'c'), (1, 'b', 'a', 'a') })
@@ -300,7 +300,7 @@ namespace PacketsPlease.Scene
                         });
                     }
                 }
-                // лицо: наклон поверхности к свету, пять ровных тонов
+                // face: the slope of the surface towards the light, five even tones
                 double brim = hat switch { "fedora" => 0.42, "cap" => 0.36, "scarf" => 0.2, "beret" => 0.2, "bowler" => 0.4, "ushanka" => 0.3, "bun" => 0.1, "beard" => 0, _ => 0 }, brimY = hat switch { "fedora" => -0.36, "bowler" => -0.4, "cap" => -0.38, "ushanka" => -0.36, "scarf" => -0.5, "beret" => -0.42, "bun" => -0.62, "beard" => -9, _ => 0 };
                 p.Ramp(Hx - W - 1, cy - H, W * 2 + 2, H * 2 + 0.5, "abcde", (i, y1) =>
                 {
@@ -325,7 +325,7 @@ namespace PacketsPlease.Scene
                     }
                     return t * 0.98 + 0.02;
                 });
-                // морщины
+                // wrinkles
                 char ink(double x) => x < 0 ? 'c' : x < W * 0.55 ? 'b' : 'a';
                 double ey = cy - 2.2, my = cy + H * f.Mouth[1];
                 if (f.Fold)
@@ -366,7 +366,7 @@ namespace PacketsPlease.Scene
                         }
                     }
                 }
-                // глаза
+                // eyes
                 double ew = f.Eye[0], eo = f.Eye[1], el = f.Eye[2], tilt = f.Eye[3], gaze = eyes switch { "left" => -0.9, "right" => 0.9, "down" => 0, _ => 0 };
                 bool shut = eyes == "shut", low = eyes == "down";
                 foreach (int s in new[] { -1, 1 })
@@ -430,7 +430,7 @@ namespace PacketsPlease.Scene
                         p.Rect(x - 0.4, y - t / 2, 0.8, t, key);
                     }
                 }
-                // нос: ноздри и крылья
+                // nose: nostrils and wings
                 {
                     double w = W * nw * 1.05, b = cy + H * ny;
                     p.Area(Hx - w - 2, b - 3, w * 2 + 4, 5, (x, y) =>
@@ -447,7 +447,7 @@ namespace PacketsPlease.Scene
                         return Abs(d) < w * 0.3 && v > 0.2 && v < 0.8 ? 'b' : '\0';
                     });
                 }
-                // рот
+                // mouth
                 double mw = f.Mouth[0], bend = mood == "good" ? -1.2 : mood == "bad" ? 1.3 : f.Lady ? -0.1 : 0.3;
                 p.Area(Hx - mw - 1.5, my - 3, mw * 2 + 3, 8, (x, y) =>
                 {
@@ -475,7 +475,7 @@ namespace PacketsPlease.Scene
                     }
                     return d > dn + 0.7 && d < dn + 1.3 && A < 0.55 ? (a < 0 ? 'c' : 'b') : '\0';
                 });
-                // головные уборы и волосы спереди
+                // headwear and hair in front
                 void side(double from, double to, double wide, char l, char r) => p.Area(Hx - W - 2, cy + from, W * 2 + 4, to - from, (x, y) =>
                 {
                     double d = x - Hx, a = Abs(d), e = edge(y);

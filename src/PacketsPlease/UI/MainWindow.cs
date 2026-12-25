@@ -11,7 +11,7 @@ using PacketsPlease.Scene;
 
 namespace PacketsPlease.UI
 {
-    /// <summary>То, что окно просит сделать саму программу.</summary>
+    /// <summary>What the window asks the program itself to do.</summary>
     interface IShell
     {
         Controller Control { get; }
@@ -26,14 +26,14 @@ namespace PacketsPlease.UI
     enum Page { Main, Settings, Domains, Question }
 
     /// <summary>
-    /// Окно кабинки. Сцену рисует Canvas, а здесь надписи, листы бумаги и кнопки поверх неё.
-    /// Все координаты записаны для масштаба 100 процентов.
+    /// The booth window. Canvas draws the scene; the texts, paper sheets and buttons on top of it are here.
+    /// All coordinates are written for the 100 percent scale.
     /// </summary>
     sealed partial class MainWindow : Form
     {
         const int DeskX = 240, DeskY = 136;
 
-        /// <summary>Место, на которое можно нажать мышью или клавишей.</summary>
+        /// <summary>A place that can be pressed with the mouse or a key.</summary>
         sealed class Spot
         {
             public string Id, Name, Value;
@@ -44,7 +44,7 @@ namespace PacketsPlease.UI
             public Action Act;
         }
 
-        /// <summary>Лист с вопросом.</summary>
+        /// <summary>A sheet with a question.</summary>
         public sealed class Question
         {
             public string Title, Text, Yes, No = "Отмена", Third;
@@ -72,7 +72,7 @@ namespace PacketsPlease.UI
         DateTime left = DateTime.MinValue;
         Task<bool> lookup;
 
-        /// <summary>Проверки: сцена живёт, хотя окна на экране нет.</summary>
+        /// <summary>Tests: the scene is alive although the window is not on the screen.</summary>
         internal bool Rehearsal;
         internal bool Quiet;
         protected override bool ShowWithoutActivation => Quiet;
@@ -106,14 +106,14 @@ namespace PacketsPlease.UI
             get
             {
                 var p = base.CreateParams;
-                p.Style |= 0x20000 | 0x80000; // сворачивание щелчком на панели задач и системное меню
-                p.ClassStyle |= 0x20000; // тень
-                p.ClassStyle &= ~8; // без двойных щелчков: открытый список их не замечает и не закрывается
+                p.Style |= 0x20000 | 0x80000; // minimising by a click on the taskbar, and the system menu
+                p.ClassStyle |= 0x20000; // shadow
+                p.ClassStyle &= ~8; // no double clicks: an open list does not notice them and stays open
                 return p;
             }
         }
 
-        // ---------- масштаб ----------
+        // ---------- scale ----------
 
         static float DpiOf(IntPtr window) => (window == IntPtr.Zero ? GetDpiForSystem() : GetDpiForWindow(window)) / 96f;
 
@@ -142,9 +142,9 @@ namespace PacketsPlease.UI
 
         Rectangle Device(RectangleF r) => Rectangle.FromLTRB((int)Math.Floor(r.Left * scale), (int)Math.Floor(r.Top * scale), (int)Math.Ceiling(r.Right * scale), (int)Math.Ceiling(r.Bottom * scale));
 
-        // ---------- состояние ----------
+        // ---------- state ----------
 
-        /// <summary>Новый снимок от программы. Вызывается только в потоке окна.</summary>
+        /// <summary>A new snapshot from the program. Called only on the window thread.</summary>
         public void Apply(Snapshot now)
         {
             state = now;
@@ -157,7 +157,7 @@ namespace PacketsPlease.UI
         public void PaperLaid(string name, int number, int total) { stage.Lay(name, number, total); Wake(); }
         public void PaperJudged(bool fits) { stage.Judge(fits); Wake(); }
 
-        /// <summary>Короткое сообщение в кабинке. Пустая строка убирает его.</summary>
+        /// <summary>A short message in the booth. An empty string removes it.</summary>
         public void Tell(string text)
         {
             telegram = text;
@@ -204,7 +204,7 @@ namespace PacketsPlease.UI
             else if (Visible && !clock.Enabled) Resume();
         }
 
-        // пока окна не было видно, сцена стояла: сразу показываем нынешнее состояние
+        // the scene stood still while the window was hidden: show the current state at once
         void Resume()
         {
             if (stage.Target != control.State.Mode || !stage.Moving)
@@ -219,10 +219,10 @@ namespace PacketsPlease.UI
 
         static bool Animations() => !SystemParametersInfo(0x1042, 0, out var on, 0) || on;
 
-        /// <summary>Один такт анимации.</summary>
+        /// <summary>One tick of the animation.</summary>
         internal void Beat()
         {
-            // окно на втором плане: очередь спокойно стоит, пока на неё не посмотрят
+            // the window is in the background: the queue stands still until someone looks at it
             stage.Resting = !Rehearsal && ActiveForm != this && !Bounds.Contains(Cursor.Position) && DateTime.UtcNow - left > TimeSpan.FromSeconds(30);
             if (!stage.Resting && ActiveForm == this) left = DateTime.UtcNow;
             stage.Tick();
@@ -232,7 +232,7 @@ namespace PacketsPlease.UI
 
         protected override void OnActivated(EventArgs e) { base.OnActivated(e); left = DateTime.UtcNow; }
 
-        // ---------- перерисовка ----------
+        // ---------- repainting ----------
 
         static readonly RectangleF TitleZone = new RectangleF(0, 0, 680, 28), BoothZone = new RectangleF(0, 136, 240, 340), StampZone = new RectangleF(240, 136, 270, 144),
             JournalZone = new RectangleF(524, 172, 148, 150), ControlZone = new RectangleF(508, 350, 172, 126), SheetZone = new RectangleF(240, 136, 440, 340);
@@ -250,7 +250,7 @@ namespace PacketsPlease.UI
             if (!changed.IsEmpty) Invalidate(changed);
             Arrange();
 
-            // лист шире участков стола под ним, поэтому при его смене перерисовываем всё окно
+            // a sheet is wider than the parts of the desk under it, so the whole window is repainted when it changes
             if (laid != page || asked != question)
             {
                 laid = page;
@@ -258,7 +258,7 @@ namespace PacketsPlease.UI
                 Invalidate();
             }
             var ring = (keyboard ? focus : "") + "|" + hover + "|" + pressed;
-            // части разделены, иначе «ALT1» и шаг 15 неотличимы от «ALT11» и шага 5
+            // the parts are separated, otherwise "ALT1" with step 15 cannot be told from "ALT11" with step 5
             string Look(params object[] parts) => string.Join("|", parts);
             Zone("title", TitleZone, ring);
             Zone("booth", BoothZone, Look(ring, Bubble, stage.Mine, telegram, state.Offer?.Version, state.OfferIsApp, NextReady));
@@ -286,7 +286,7 @@ namespace PacketsPlease.UI
             Overlay(g, e.ClipRectangle);
         }
 
-        /// <summary>Рисует окно в картинку: для проверок и снимков.</summary>
+        /// <summary>Draws the window into a picture: for tests and screenshots.</summary>
         public Bitmap Picture()
         {
             var picture = new Bitmap(frame.Width, frame.Height);
@@ -316,7 +316,7 @@ namespace PacketsPlease.UI
 
         static void Box(Graphics g, int color, float x, float y, float w, float h) => g.FillRectangle(Inks.Brush(color), x, y, w, h);
 
-        // фигура из целых точек, как в прототипе
+        // a shape made of whole dots, as in the prototype
         static void Shape(Graphics g, string path, float x, float y, int color)
         {
             var pixels = new int[24 * 24];
@@ -326,7 +326,7 @@ namespace PacketsPlease.UI
                     if (pixels[j * 24 + i] != 0) Box(g, color, x + i, y + j, 1, 1);
         }
 
-        // ---------- мышь ----------
+        // ---------- mouse ----------
 
         internal Point Middle(string id)
         {
@@ -369,7 +369,7 @@ namespace PacketsPlease.UI
             base.OnMouseDown(e);
             keyboard = false;
             pressed = e.Button == MouseButtons.Left ? At(e.Location)?.Id : null;
-            // это же нажатие уже закрыло список под полем: второй раз его не открываем
+            // the same press has already closed the list under the field: do not open it again
             if (pressed != null && pressed == closedList && closedBy == GetMessageTime()) pressed = null;
             closedList = null;
             Redraw();
@@ -387,7 +387,7 @@ namespace PacketsPlease.UI
             spot.Act();
         }
 
-        // ---------- клавиатура ----------
+        // ---------- keyboard ----------
 
         protected override bool ProcessCmdKey(ref Message message, Keys keys)
         {
@@ -435,12 +435,12 @@ namespace PacketsPlease.UI
             asked?.OnNo?.Invoke();
         }
 
-        // ---------- окно без рамки ----------
+        // ---------- a window without a border ----------
 
         protected override void WndProc(ref Message m)
         {
             const int hitTest = 0x84, dpiChanged = 0x2E0, command = 0x112, maximize = 0xF030;
-            // сцена одного размера: ни двойной щелчок по заголовку, ни клавиши окно не разворачивают
+            // the scene has one size: neither a double click on the title nor the keys maximise the window
             if (m.Msg == command && ((int)(long)m.WParam & 0xFFF0) == maximize) return;
             if (m.Msg == dpiChanged)
             {
@@ -455,8 +455,8 @@ namespace PacketsPlease.UI
             if (p.Y < TitleZone.Height * scale && At(p) == null) m.Result = (IntPtr)2;
         }
 
-        // крестик и Alt+F4 прячут окно в трей; просьба закрыться от Диспетчера задач завершает программу целиком;
-        // выключение Windows не задерживаем
+        // the close button and Alt+F4 hide the window to the tray; a request to close from Task Manager ends the whole program;
+        // do not hold up a Windows shutdown
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (e.CloseReason == CloseReason.UserClosing)
@@ -485,7 +485,7 @@ namespace PacketsPlease.UI
             base.Dispose(disposing);
         }
 
-#pragma warning disable 649 // заполняет сама Windows
+#pragma warning disable 649 // filled in by Windows itself
         struct Rect { public int Left, Top, Right, Bottom; }
 #pragma warning restore 649
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr window);

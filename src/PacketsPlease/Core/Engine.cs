@@ -15,11 +15,11 @@ namespace PacketsPlease.Core
         bool Running { get; }
         Task StartAsync(CoreFolder core, Strategy strategy, CancellationToken cancel);
         Task StopAsync();
-        /// <summary>winws2 завершился сам, а не по нашей просьбе.</summary>
+        /// <summary>winws2 ended by itself, not at our request.</summary>
         event Action<string> Died;
     }
 
-    /// <summary>Запускает winws2.exe без окна и следит, чтобы он не пережил программу.</summary>
+    /// <summary>Runs winws2.exe without a window and makes sure it does not outlive the program.</summary>
     sealed class Engine : IEngine, IDisposable
     {
         static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(1500);
@@ -139,7 +139,7 @@ namespace PacketsPlease.Core
             });
         }
 
-        // без меток времени TCP часть стратегий не действует; так же поступает сам service.bat
+        // some strategies do not work without TCP timestamps; service.bat does the same
         async Task EnableTimestampsAsync()
         {
             if (timestamps) return;
@@ -154,7 +154,7 @@ namespace PacketsPlease.Core
         }
     }
 
-    /// <summary>Объект-задание Windows: когда закрывается наша программа, закрывается и всё, что в нём.</summary>
+    /// <summary>A Windows job object: when our program closes, everything in the job closes too.</summary>
     sealed class KillOnCloseJob : IDisposable
     {
         IntPtr handle;
@@ -203,7 +203,7 @@ namespace PacketsPlease.Core
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
     }
 
-    /// <summary>Скрытый запуск системных утилит: sc, netsh, schtasks.</summary>
+    /// <summary>Hidden runs of system tools: sc, netsh, schtasks.</summary>
     static class Tool
     {
         public static async Task<int> RunAsync(string file, string arguments, int limit = 15000)

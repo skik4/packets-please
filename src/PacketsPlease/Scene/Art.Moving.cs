@@ -6,14 +6,14 @@ using static PacketsPlease.Scene.Draw;
 
 namespace PacketsPlease.Scene
 {
-    /// <summary>Всё, что рисуется заново при движении: прохожие, паспорт и бумаги на столе.</summary>
+    /// <summary>Everything that is redrawn while it moves: passers-by, the passport and the papers on the desk.</summary>
     static partial class Art
     {
         public static Land LandOf(int who) => Land[Home[who]];
 
-        // ---------- улица ----------
+        // ---------- street ----------
 
-        // x, y — ступни в точках; четыре фазы шага, опорная нога стоит на месте, фаза -1 — стоит
+        // x, y are the feet in dots; four phases of a step, the standing leg stays in place, phase -1 means standing
         static void Walker(Layer p, int x, int y, Man m, int dir, int phase)
         {
             void Box(int a, int b, int w, int h, char c)
@@ -99,11 +99,11 @@ namespace PacketsPlease.Scene
             folk.Add((430, 60, guard, -1, -1));
             foreach (var f in folk.OrderBy(f => f.y)) Walker(p, f.x, f.y, f.man, f.dir, f.phase);
 
-            // кто зашёл в кабинку, того закрывает её стена
+            // whoever has entered the booth is hidden by its wall
             for (var y = 52; y < 108; y++)
                 for (var x = 246; x < 326; x++) p.Raw(x, y, '.');
 
-            // шлагбаум: опора у стены, стрела поднимается вверх
+            // the barrier: a post by the wall, the arm goes up
             double a = s.Arm * PI / 2, end = 19 + 30 * Cos(a) - 17 * Sin(a), ground = 30 * Cos(a);
             if (ground > 2) p.Area(184, 21, 2, ground, (x, y, i, j) => p.Grid[j][i] == '.' ? '9' : '\0');
             p.Rect(178, 48, 6, 4, '7');
@@ -126,11 +126,11 @@ namespace PacketsPlease.Scene
             return p;
         }
 
-        // ---------- бумаги ----------
+        // ---------- papers ----------
 
         const string PhotoFrom = "abcdefghijklmnopqrstvwxyz", PhotoTo = "1234511231234234523245143";
 
-        /// <summary>Фото: тот же человек, что стоит у окна, вдвое мельче.</summary>
+        /// <summary>The photo: the same person who stands at the window, half the size.</summary>
         static void Photo(Layer p, int k, double x, double y, char back = '4')
         {
             var source = Person(k);
@@ -146,7 +146,7 @@ namespace PacketsPlease.Scene
                 }
         }
 
-        // рисунок с тенью; чем выше поднята бумага, тем дальше тень
+        // a picture with a shadow; the higher the paper is lifted, the farther its shadow
         static void Drop(Layer p, char[][] art, double x, double y, double up = 0)
         {
             double w = art[0].Length / 2.0, h = art.Length / 2.0;
@@ -161,7 +161,7 @@ namespace PacketsPlease.Scene
         static readonly int[][] Shift = { new[] { -3, 3 }, new[] { 2, -2 }, new[] { -1, 5 }, new[] { 3, 2 } };
         static (double x, double y) Place(int kind, int n) => (132 - Paper[kind].W + Shift[n % 4][0] * 0.5, 44 + (n % 4 == 1 ? 0 : Shift[n % 4][1] * 0.5));
 
-        /// <summary>Бумага, которую посетитель принёс вместе с паспортом.</summary>
+        /// <summary>The paper that the visitor brought along with the passport.</summary>
         public static Layer Brought(Stage s)
         {
             var p = new Layer(135, 170);
@@ -171,7 +171,7 @@ namespace PacketsPlease.Scene
             return p;
         }
 
-        /// <summary>Дополнительные бумаги при подборе: на каждой номер и имя стратегии.</summary>
+        /// <summary>Extra papers during a search: each has the number and the name of a strategy.</summary>
         public static Layer Trial(Stage s)
         {
             var p = new Layer(135, 170);
@@ -191,7 +191,7 @@ namespace PacketsPlease.Scene
             return p;
         }
 
-        // ---------- паспорт ----------
+        // ---------- passport ----------
 
         public static readonly double[] Turn = { 0.3, 0.7, 1.1, 1.42, 1.75, 2.15, 2.6, 3 };
 
@@ -253,7 +253,7 @@ namespace PacketsPlease.Scene
             return p;
         }
 
-        // лист или обложка поворачивается вокруг корешка
+        // a page or the cover turns around the spine
         static void TurnPage(Layer p, Flip f, double turn, double left, char[][] front, char[][] rear)
         {
             double c = Cos(turn), sn = Sin(turn);
@@ -280,7 +280,7 @@ namespace PacketsPlease.Scene
             }
         }
 
-        /// <summary>Тот же паспорт на прилавке, пока его передают через окно.</summary>
+        /// <summary>The same passport on the counter while it is handed through the window.</summary>
         public static Layer Counter(Stage s)
         {
             var p = new Layer(120, 116);

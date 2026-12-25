@@ -15,7 +15,7 @@ namespace PacketsPlease.Core
         public SiteReport Report;
     }
 
-    /// <summary>Ход подбора для окна: какая бумага на столе и что о ней решили.</summary>
+    /// <summary>Search progress for the window: which paper is on the desk and what was decided about it.</summary>
     interface ISearchWatcher
     {
         void Trying(Strategy strategy, int number, int total);
@@ -23,8 +23,8 @@ namespace PacketsPlease.Core
     }
 
     /// <summary>
-    /// Подбор стратегии. Сначала смотрит, что открывается без обхода, потом пробует стратегии по порядку
-    /// и останавливается на первой, с которой открылось и скачалось всё.
+    /// The strategy search. First looks at what opens without a bypass, then tries strategies in order
+    /// and stops at the first one with which everything opens and downloads.
     /// </summary>
     sealed class StrategySearch
     {
@@ -39,14 +39,14 @@ namespace PacketsPlease.Core
             this.watcher = watcher;
         }
 
-        /// <summary>Порядок: что уже работало в этой сети, затем остальные, нерекомендуемые в конце.</summary>
+        /// <summary>The order: what already worked in this network, then the rest, the not recommended ones last.</summary>
         public static List<Strategy> Order(IReadOnlyList<Strategy> all, IEnumerable<string> known, string after = null)
         {
             var first = known.Select(n => all.FirstOrDefault(s => string.Equals(s.Name, n, StringComparison.OrdinalIgnoreCase))).Where(s => s != null).Distinct().ToList();
             var order = first.Concat(all.Where(s => !s.NotRecommended).Except(first)).Concat(all.Where(s => s.NotRecommended).Except(first)).ToList();
             if (after == null) return order;
 
-            // «Попробовать другую»: начинаем со следующей, текущую оставляем на самый конец
+            // "Try another": start from the next one and leave the current one for the very end
             var at = order.FindIndex(s => string.Equals(s.Name, after, StringComparison.OrdinalIgnoreCase));
             return at < 0 ? order : order.Skip(at + 1).Concat(order.Take(at + 1)).ToList();
         }
@@ -91,7 +91,7 @@ namespace PacketsPlease.Core
                 return new SiteReport();
             }
             var quick = await probe.CheckAsync(false, cancel).ConfigureAwait(false);
-            // быстрая проверка отсеивает явно негодные, решает скачивание
+            // the quick check drops the clearly bad ones, the download decides
             return quick.None ? quick : await probe.CheckAsync(true, cancel).ConfigureAwait(false);
         }
     }

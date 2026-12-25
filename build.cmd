@@ -1,5 +1,5 @@
 @echo off
-rem Собирает dist\PacketsPlease.exe. Нужен .NET SDK 8 или новее.
+rem Builds dist\PacketsPlease.exe. Needs the .NET SDK 8 or newer.
 cd /d "%~dp0"
 dotnet build src\PacketsPlease -c Release -nologo -v q || exit /b 1
 if not exist dist mkdir dist

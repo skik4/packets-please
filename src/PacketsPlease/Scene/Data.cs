@@ -1,6 +1,6 @@
 namespace PacketsPlease.Scene
 {
-    /// <summary>Посетитель: пропорции лица, одежда и краски. Полный список параметров читает Art.Person.</summary>
+    /// <summary>A visitor: face proportions, clothes and colours. Art.Person reads the full list of parameters.</summary>
     sealed class Folk
     {
         public string Name, Year, Hat, Body, Skin, Coat, Top, Acc, Lip, Iris;
@@ -14,13 +14,13 @@ namespace PacketsPlease.Scene
 
     sealed class Paper { public string T, C; public double W, H; }
 
-    /// <summary>Фигурка на улице: пальто, покрой, поклажа и голова.</summary>
+    /// <summary>A figure in the street: coat, cut, luggage and head.</summary>
     sealed class Man { public char C; public int B, Bag; public string[] H; }
 
     static partial class Art
     {
         public const int Hx = 50, Hy = 35, Pw = 60, Ph = 86, Sp = 66, Py = 46;
-        /// <summary>Номер разворота с визой; 0–2 — обычные страницы, Closed — закрытая обложка.</summary>
+        /// <summary>The number of the spread with the visa; 0–2 are ordinary pages, Closed is the closed cover.</summary>
         public const int Visa = 9, Closed = -1;
 
         public static readonly Folk[] Folk =
@@ -83,7 +83,7 @@ namespace PacketsPlease.Scene
         };
     }
 
-    /// <summary>Краски слоёв: ключ точки и её цвет.</summary>
+    /// <summary>Colours of the layers: the key of a dot and its colour.</summary>
     static partial class Palette
     {
         public static readonly int[] Street = Read("1:63655E 2:7B7D74 3:565851 4:93958A 5:B0B1A3 6:3E403B 7:4E504A 8:191A18 9:41433E A:6C6E66 B:5A5C55 C:3B4244 D:9A7D4A E:93A0A0 a:4A372C b:634C3C c:2F221B d:E0B85C e:465054 f:6A7577 g:242B2F h:8E3128 i:E9DFB8 j:74807F k:8DB562 l:DBA93F m:D24B33 n:555C3D o:747C55 p:363C28");

@@ -19,10 +19,10 @@ namespace PacketsPlease.Core
         public long Size;
     }
 
-    /// <summary>По этому адресу на GitHub ничего нет.</summary>
+    /// <summary>There is nothing at this address on GitHub.</summary>
     sealed class NotThereException : CoreException { public NotThereException() : base("На GitHub пока нет готового выпуска") { } }
 
-    /// <summary>Ищет выпуски Flowseal на GitHub, скачивает, проверяет и раскладывает по папкам версий.</summary>
+    /// <summary>Finds Flowseal releases on GitHub, downloads and checks them and puts each version in its own folder.</summary>
     sealed class Updater
     {
         public const string Repository = "https://github.com/Flowseal/zapret-discord-youtube";
@@ -39,7 +39,7 @@ namespace PacketsPlease.Core
             this.api = api;
         }
 
-        /// <summary>2.0.0 → 2.0.0.0; у пробных выпусков (rc, beta) версии нет.</summary>
+        /// <summary>2.0.0 → 2.0.0.0; test releases (rc, beta) have no version.</summary>
         public static Version Parse(string tag)
         {
             var match = Regex.Match(tag ?? "", @"^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?$");
@@ -62,7 +62,7 @@ namespace PacketsPlease.Core
             return ReadRelease(json);
         }
 
-        /// <param name="must">Выпуск без нужного файла считать ошибкой, а не отсутствием выпуска.</param>
+        /// <param name="must">Treat a release without the required file as an error rather than as no release.</param>
         public static Release ReadRelease(string json, string extension = ".zip", bool must = true)
         {
             var root = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json) as Dictionary<string, object>;
@@ -85,7 +85,7 @@ namespace PacketsPlease.Core
             throw new CoreException("В выпуске " + tag + " нет файла " + extension);
         }
 
-        /// <summary>Скачивает выпуск, сверяет размер и контрольную сумму, распаковывает рядом с прежней версией.</summary>
+        /// <summary>Downloads a release, checks its size and checksum and unpacks it next to the previous version.</summary>
         public async Task<CoreFolder> InstallAsync(Release release, CoreFolder previous, IProgress<double> progress, CancellationToken cancel)
         {
             if (release.Size > MaxSize) throw new CoreException("Архив ядра подозрительно большой");
@@ -104,7 +104,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>Ставит ядро из архива на диске: так же и для скачанного вручную.</summary>
+        /// <summary>Installs a core from an archive on disk: the same path serves a manually downloaded one.</summary>
         public CoreFolder InstallArchive(string archive, CoreFolder previous, string expected = null)
         {
             var unpacked = Path.Combine(coreRoot, "new-" + Guid.NewGuid().ToString("N").Substring(0, 8));
@@ -152,7 +152,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        // в архиве файлы лежат либо сразу, либо в одной общей папке
+        // files in the archive are either at the top or in one common folder
         static string Root(string folder)
         {
             for (var depth = 0; depth < 3 && !File.Exists(Path.Combine(folder, "service.bat")); depth++)
@@ -164,7 +164,7 @@ namespace PacketsPlease.Core
             return folder;
         }
 
-        /// <summary>Оставляет текущую версию и предыдущую, остальные удаляет.</summary>
+        /// <summary>Keeps the current version and the previous one, deletes the rest.</summary>
         public void Clean(params string[] keep)
         {
             if (!Directory.Exists(coreRoot)) return;
@@ -188,7 +188,7 @@ namespace PacketsPlease.Core
             try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
-        /// <summary>Простая загрузка с отменой. Системный прокси учитывается сам.</summary>
+        /// <summary>A simple download with cancellation. The system proxy is used automatically.</summary>
         internal sealed class Http : IDisposable
         {
             readonly CancellationToken cancel;

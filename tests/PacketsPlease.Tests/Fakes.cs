@@ -11,7 +11,7 @@ using PacketsPlease.Core;
 
 namespace PacketsPlease.Tests
 {
-    /// <summary>Поддельный winws2: записывает, с чем его запустили, и ведёт себя так, как просят параметры.</summary>
+    /// <summary>A fake winws2: writes down what it was started with and behaves the way the arguments ask.</summary>
     static class FakeWinws
     {
         public static int Run(string[] args)
@@ -86,10 +86,10 @@ namespace PacketsPlease.Tests
         }
 
         public Task StopAsync() { Now = null; Stops++; return Task.CompletedTask; }
-        public void Crash() { Now = null; Died?.Invoke("упал"); }
+        public void Crash() { Now = null; Died?.Invoke("crashed"); }
     }
 
-    /// <summary>Сайты открываются в зависимости от того, какая стратегия сейчас запущена.</summary>
+    /// <summary>Sites open depending on which strategy is running now.</summary>
     sealed class FakeProbe : IProbe
     {
         public const string Both = "yd";
@@ -99,7 +99,7 @@ namespace PacketsPlease.Tests
         public bool Internet = true;
         public int Checks;
         public TimeSpan Delay = TimeSpan.Zero;
-        /// <summary>Если задано, решает сама проверка с этим номером.</summary>
+        /// <summary>If set, the check with this number decides by itself.</summary>
         public Func<int, string> Script;
 
         public FakeProbe(FakeEngine engine) => this.engine = engine;
@@ -110,7 +110,7 @@ namespace PacketsPlease.Tests
             cancel.ThrowIfCancellationRequested();
             var number = Interlocked.Increment(ref Checks);
             var open = !Internet ? "" : Script?.Invoke(number) ?? (engine.Now == null ? Bare : Works.TryGetValue(engine.Now, out var w) ? w : Bare);
-            // «Y»: быстрая проверка довольна, а скачивание обрывается
+            // "Y": the quick check is happy, but the download is cut off
             var y = open.Contains("y") || !deep && open.Contains("Y");
             var d = open.Contains("d") || !deep && open.Contains("D");
             return new SiteReport { YouTube = y ? Reach.Open : Reach.Broken, Discord = d ? Reach.Open : Reach.Broken, Addresses = (y ? 3 : 0) + (d ? 3 : 0) };

@@ -5,7 +5,7 @@ using PacketsPlease.Core;
 namespace PacketsPlease.Scene
 {
     /// <summary>
-    /// Собирает кадр окна 680×476 из слоёв. Слой пересчитывается, только когда изменилось то, от чего он зависит.
+    /// Assembles the 680×476 frame of the window from layers. A layer is recomputed only when something it depends on has changed.
     /// </summary>
     sealed class Canvas
     {
@@ -14,7 +14,7 @@ namespace PacketsPlease.Scene
 
         public readonly int[] Pixels = new int[Width * Height];
 
-        /// <summary>Слой, который помнит, для какого состояния он нарисован.</summary>
+        /// <summary>A layer that remembers the state it was drawn for.</summary>
         sealed class Held
         {
             string key;
@@ -32,7 +32,7 @@ namespace PacketsPlease.Scene
 
         readonly Held movers = new Held(), leaving = new Held(), guest = new Held(), shutter = new Held(), counter = new Held(), brought = new Held(), passport = new Held(), trial = new Held();
 
-        /// <param name="desk">Рисовать бумаги и штампы: на листах настроек и доменов их закрывает лист.</param>
+        /// <param name="desk">Draw the papers and stamps: the settings and domains sheets cover them.</param>
         public void Compose(Stage s, bool youtube, bool discord, bool desk)
         {
             Fill(0, 0, Width, Bar, 0x1B1A18);
@@ -75,7 +75,7 @@ namespace PacketsPlease.Scene
         void Person(Held held, Visitor v, string mood, string eyes)
         {
             var who = Art.Who(v.I);
-            // при ходьбе плечи чуть покачиваются
+            // shoulders sway a little while walking
             double x = Draw.Round(v.X * 2) / 2, bob = v.D > 0 && Math.Floor(v.D / 8) % 2 != 0 ? 0.5 : 0;
             Blit(held.Get(who + " " + x + " " + bob + mood + eyes, () =>
             {
@@ -85,7 +85,7 @@ namespace PacketsPlease.Scene
             }), Palette.Person(who), 0, BoothTop, DeskLeft, Height);
         }
 
-        // ---------- штампы-кнопки ----------
+        // ---------- stamp buttons ----------
 
         public struct Look { public int Body, High, Low, Text; }
         static readonly Look GreenOn = new Look { Body = 0x4F6B3C, High = 0x7C9160, Low = 0x364A28, Text = 0xF4EFD8 };
@@ -117,7 +117,7 @@ namespace PacketsPlease.Scene
             P("M8 64h112v1h-112z", look.Low);
         }
 
-        // ---------- точки ----------
+        // ---------- dots ----------
 
         void Blit(Layer layer, int[] colors, int left, int top, int right, int bottom)
         {
@@ -141,7 +141,7 @@ namespace PacketsPlease.Scene
                 for (var i = x; i < x + w; i++) Pixels[j * Width + i] = color;
         }
 
-        // полупрозрачная заливка, сила от 0 до 255
+        // a translucent fill, strength from 0 to 255
         void Shade(int x, int y, int w, int h, int color, int alpha)
         {
             int r = (color >> 16 & 255) * alpha, g = (color >> 8 & 255) * alpha, b = (color & 255) * alpha, keep = 255 - alpha;
@@ -154,7 +154,7 @@ namespace PacketsPlease.Scene
         }
     }
 
-    /// <summary>Фигуры из целых точек, записанные как путь SVG: только M, h, v и z.</summary>
+    /// <summary>Shapes made of whole dots, written as an SVG path: only M, h, v and z.</summary>
     static class Shapes
     {
         public static void Fill(int[] pixels, int width, int height, string path, int left, int top, int color)
@@ -168,7 +168,7 @@ namespace PacketsPlease.Scene
             }
         }
 
-        // строки фигуры: y, начало и конец
+        // rows of the shape: y, start and end
         static int[][] Runs(string path)
         {
             var edges = new System.Collections.Generic.List<int[]>();

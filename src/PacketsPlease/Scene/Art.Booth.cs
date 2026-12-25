@@ -4,7 +4,7 @@ using static PacketsPlease.Scene.Draw;
 
 namespace PacketsPlease.Scene
 {
-    /// <summary>Кабинка изнутри: коридор за окном, штора и прилавок.</summary>
+    /// <summary>The booth from the inside: the corridor behind the window, the shutter and the counter.</summary>
     static partial class Art
     {
         public static Layer Corridor()
@@ -13,7 +13,7 @@ namespace PacketsPlease.Scene
             {
                 Layer p = new Layer(120, 78);
                 int l = 31, r = 87, t = 13, b = 57;
-                // коридор за окном уходит вглубь
+                // the corridor behind the window goes into the distance
                 p.Area(0, 0, 120, 78, (x, y) =>
                 {
                     if (x >= l && x < r && y >= t && y < b)
@@ -52,7 +52,7 @@ namespace PacketsPlease.Scene
                 p.Rect(l, t, 0.5, b - t, '1');
                 p.Rect(r, t, 0.5, b - t, '1');
                 p.Rect(l, b, r - l, 0.5, '1');
-                // дверь в глубине и люди в ожидании
+                // a door at the far end and people waiting
                 p.Rect(71, 25, 13, 32, '1');
                 p.Rect(72, 26, 11, 31, '3');
                 p.Rect(74, 29, 7, 8, '6');
@@ -69,7 +69,7 @@ namespace PacketsPlease.Scene
                         return head || hat || body ? (d < -Min(6, 1.6 + Max(0, v - y - 4) * 1.4) ? '4' : '1') : '\0';
                     });
                 }
-                // лампа и конус света
+                // a lamp and its cone of light
                 p.Area(0, 8, 78, 70, (x, y, i, j) =>
                 {
                     double w = 5 + (y - 8) * 0.52, d = Abs(x - 26 - (y - 8) * 0.12);
@@ -83,7 +83,7 @@ namespace PacketsPlease.Scene
                 });
                 p.Rect(20, 7.5, 12, 1, '7');
                 p.Rect(22, 8.5, 8, 0.5, '6');
-                // ростовая линейка на косяке
+                // a height chart on the door post
                 for (int i = 0; i < 20; i++)
                 {
                     p.Rect(112 - (i % 5 != 0 ? 2.5 : 6), 9 + i * 3.3, i % 5 != 0 ? 2.5 : 6, 0.5, '5');
@@ -175,7 +175,7 @@ namespace PacketsPlease.Scene
                     p.Rect(x, y, 1.5, 1.5, '1');
                     p.Rect(x, y, 1, 1, '5');
                 }
-                // рама с толщиной
+                // a frame with thickness
                 p.Rect(0, 0, 120, 4, '3');
                 p.Rect(0, 0, 5, 78, '3');
                 p.Rect(115, 0, 5, 78, '2');
@@ -192,7 +192,7 @@ namespace PacketsPlease.Scene
                     bolt(2, y);
                     bolt(117, y);
                 }
-                // прилавок с наклоном
+                // a sloping counter
                 p.Area(0, 78, 120, 36, (x, y) =>
                 {
                     double e = 7 - (y - 78) / 6;
@@ -239,7 +239,7 @@ namespace PacketsPlease.Scene
                 p.Rect(0, 113.5, 120, 3.5, 'b');
                 p.Rect(0, 117, 120, 2, 'a');
                 p.Rect(0, 119, 120, 3, '1');
-                // телефон
+                // telephone
                 p.Area(8, 101, 36, 7, (x, y) => x > 9 + (y - 101) * 0.4 && x < 42 - (y - 101) * 0.6 ? 'a' : '\0');
                 p.Area(9, 89, 28, 15, (x, y) =>
                 {
@@ -281,7 +281,7 @@ namespace PacketsPlease.Scene
                     }
                     return dx + dy < 0 ? 'x' : 'w';
                 });
-                // кружка
+                // mug
                 p.Area(97, 103, 21, 4, (x, y) => Hypot((x - 106) / 9, (y - 104.5) / 2.2) < 1 ? 'a' : '\0');
                 p.Area(107, 93, 6, 9, (x, y) =>
                 {
@@ -298,7 +298,7 @@ namespace PacketsPlease.Scene
                     double r = Hypot((x - 102.2) / 6.3, (y - 90.4) / 1.9);
                     return r > 1 ? '\0' : r > 0.8 ? 'o' : y < 90 ? '1' : '4';
                 });
-                // нижняя панель с нишами
+                // the lower panel with niches
                 p.Rect(0, 122, 120, 48, '3');
                 p.Rect(0, 122, 120, 0.5, '5');
                 p.Rect(0, 169, 120, 1, '1');
@@ -315,7 +315,7 @@ namespace PacketsPlease.Scene
                 {
                     p.Px(x, y, '5');
                 }
-                // динамик
+                // speaker
                 p.Rect(9.5, 148, 25, 1, '1');
                 p.Area(9, 128, 24, 20, (x, y) =>
                 {
@@ -341,7 +341,7 @@ namespace PacketsPlease.Scene
                     p.Rect(x, y, 2, 5, 'x');
                     p.Rect(x + 1.5, y, 0.5, 5, 'u');
                 }
-                // папка
+                // folder
                 p.Rect(50, 149, 24, 1, '1');
                 p.Area(49, 127, 25, 22, (x, y) => y > 129 || x < 59 - (129 - y) * -0.5 && x > 50 ? 'k' : '\0');
                 p.Rect(52, 128.5, 19, 16, 'n');
@@ -354,7 +354,7 @@ namespace PacketsPlease.Scene
                 p.Rect(55, 138, 13, 5.5, 'o');
                 p.Rect(56.5, 139.5, 10, 0.5, 'm');
                 p.Rect(56.5, 141.5, 7, 0.5, 'm');
-                // записная книжка
+                // notebook
                 p.Rect(91, 149, 22, 1, '1');
                 p.Rect(110, 128, 2.5, 21, 'n');
                 for (int y = 129; y < 149; y += 1)

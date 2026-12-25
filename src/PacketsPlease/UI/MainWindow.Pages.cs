@@ -8,13 +8,13 @@ using PacketsPlease.Scene;
 
 namespace PacketsPlease.UI
 {
-    // Что написано в окне и где можно нажать.
+    // What is written in the window and where it can be clicked.
     sealed partial class MainWindow
     {
         const string Tick10 = "M8 0h2v2h-2zM7 2h2v2h-2zM5 4h2v2h-2zM0 4h2v2h-2zM1 6h2v2h-2zM4 6h2v2h-2zM2 8h3v2h-3z", Arrow = "M0 0h9v1h-9zM1 1h7v1h-7zM2 2h5v1h-5zM3 3h3v1h-3zM4 4h1v1h-1z",
             Cross = "M0 0h2v1h1v1h1v1h1v1h1v-1h1v-1h1v-1h1v-1h2v2h-1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-1v1h-2v-2h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1z";
 
-        // ---------- слова ----------
+        // ---------- words ----------
 
         string Head
         {
@@ -65,7 +65,7 @@ namespace PacketsPlease.UI
         string RedWord => stage.Refusing ? "ОТКАЗАТЬ" : Busy ? "ПРЕРВАТЬ" : "ЗАКРЫТЬ";
         string RedNote => stage.Refusing ? "не подходит" : stage.View == Mode.Searching ? "хватит искать" : Busy ? "не включать" : "выключить обход";
 
-        // ---------- где можно нажать ----------
+        // ---------- where to click ----------
 
         void Arrange()
         {
@@ -100,7 +100,7 @@ namespace PacketsPlease.UI
             Add("close", "Закрыть в трей", 638, 0, 42, 28, Hide);
             spots = list;
             if (focus != null && list.All(s => s.Id != focus) && focus != "text") focus = null;
-            // кнопка исчезла или погасла прямо под мышью
+            // the button disappeared or went dim right under the mouse
             if (hover != null && !list.Any(s => s.Id == hover && s.Enabled)) { hover = null; Cursor = Cursors.Default; }
         }
 
@@ -142,7 +142,7 @@ namespace PacketsPlease.UI
             }
         }
 
-        // ---------- списки ----------
+        // ---------- lists ----------
 
         internal ContextMenuStrip Opened;
         string closedList;
@@ -162,7 +162,7 @@ namespace PacketsPlease.UI
             menu.Show(Place(RectangleToScreen(Device(spot.Area)), menu.Size, System.Windows.Forms.Screen.FromControl(this).WorkingArea));
         }
 
-        /// <summary>Место для списка: под полем, над ним или сбоку, но не поверх, иначе нажатие на поле попадёт в список.</summary>
+        /// <summary>A place for the list: below the field, above it or beside it, but never over it, or a click on the field would land in the list.</summary>
         internal static Point Place(Rectangle field, Size list, Rectangle screen)
         {
             var x = Math.Max(screen.Left, Math.Min(field.Left, screen.Right - list.Width));
@@ -231,7 +231,7 @@ namespace PacketsPlease.UI
             if (changed) control.Restart();
         }
 
-        // ---------- рисование ----------
+        // ---------- drawing ----------
 
         void PaintTitle(Graphics g)
         {
@@ -253,7 +253,7 @@ namespace PacketsPlease.UI
         {
             get
             {
-                // сообщение растёт вверх, чтобы не закрыть кнопки на панели
+                // the message grows upwards so as not to cover the buttons on the panel
                 var height = telegram != null ? 31 + TelegramLines.Count * 19 + 44 : 75;
                 return new RectangleF(14, Math.Min(298, 384 - height), 212, height);
             }
@@ -359,7 +359,7 @@ namespace PacketsPlease.UI
             Raised(g, spots.First(s => s.Id == "search"), "Подобрать стратегию", hot ? 0x7D5A20 : 0x5F6055, hot ? 0xA98240 : 0x83846F, hot ? 0x563C12 : 0x42433A, 0x0F0E0C, 0xF7F0DA);
         }
 
-        // объёмная кнопка: светлая кромка сверху, тёмная снизу
+        // a raised button: a light edge on top, a dark one at the bottom
         void Raised(Graphics g, Spot s, string text, int body, int high, int low, int edge, int ink)
         {
             var a = s.Area;
@@ -381,11 +381,11 @@ namespace PacketsPlease.UI
             Letters.Centered(g, text, s.Area, 20, 22, Inks.Rgb(ink));
         }
 
-        // ---------- листы ----------
+        // ---------- sheets ----------
 
         void PaintSheet(Graphics g)
         {
-            // лист поверх пустого стола
+            // a sheet over the empty desk
             if (page == Page.Settings) PaintSettings(g);
             else
             {
@@ -500,7 +500,7 @@ namespace PacketsPlease.UI
             Letters.Centered(g, question.No, no.Area, 20, 22, Inks.Rgb(hover == "no" ? 0 : Inks.PaperSoft));
         }
 
-        // ---------- для программ чтения с экрана ----------
+        // ---------- for screen readers ----------
 
         protected override AccessibleObject CreateAccessibilityInstance() => new Reader(this);
 
@@ -523,7 +523,7 @@ namespace PacketsPlease.UI
             }
         }
 
-        // первая строка — журнал, остальные — кнопки
+        // the first item is the journal, the rest are buttons
         sealed class Item : AccessibleObject
         {
             readonly MainWindow window;

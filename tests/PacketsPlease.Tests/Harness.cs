@@ -16,15 +16,15 @@ namespace PacketsPlease.Tests
         public TestAttribute(string name) => Name = name;
     }
 
-    /// <summary>Набор, который меняет систему и требует прав администратора. Запускается только словом real.</summary>
+    /// <summary>A test group that changes the system and needs administrator rights. Runs only with the word real.</summary>
     [AttributeUsage(AttributeTargets.Class)]
     sealed class RealAttribute : Attribute { }
 
-    /// <summary>Набор, который запускается, только если назвать его в only=: на него нужно отдельное согласие или он нужен для разбора.</summary>
+    /// <summary>A test group that runs only if it is named in only=: it needs separate consent or is meant for investigation.</summary>
     [AttributeUsage(AttributeTargets.Class)]
     sealed class AskedAttribute : Attribute { }
 
-    /// <summary>Набор, который нельзя выполнять одновременно с другими.</summary>
+    /// <summary>A test group that must not run at the same time as others.</summary>
     [AttributeUsage(AttributeTargets.Class)]
     sealed class AloneAttribute : Attribute { }
 
@@ -33,13 +33,13 @@ namespace PacketsPlease.Tests
         [STAThread]
         static int Main(string[] args)
         {
-            // копия этой программы под именем winws2.exe изображает настоящий winws2
+            // a copy of this program named winws2.exe plays the real winws2
             if (Path.GetFileNameWithoutExtension(Process.GetCurrentProcess().MainModule.FileName).Equals("winws2", StringComparison.OrdinalIgnoreCase)) return FakeWinws.Run(args);
             if (args.Length == 2 && args[0] == "hold") return Hold(args[1]);
             return Suite.Run(args);
         }
 
-        // запускает поддельный winws2 и ждёт, пока его самого не убьют
+        // starts a fake winws2 and waits until it is killed itself
         static int Hold(string core)
         {
             var folder = new Core.CoreFolder(core);
@@ -83,7 +83,7 @@ namespace PacketsPlease.Tests
                     {
                         total++;
                         if (error != null) failed++;
-                        Line((error == null ? "  ok    " : "  ОШИБКА ") + type.Name + ": " + test.GetCustomAttribute<TestAttribute>().Name + "  (" + watch.ElapsedMilliseconds + " мс)" + (error == null ? "" : "\r\n         " + error.Replace("\n", "\n         ")));
+                        Line((error == null ? "  ok    " : "  FAILED ") + type.Name + ": " + test.GetCustomAttribute<TestAttribute>().Name + "  (" + watch.ElapsedMilliseconds + " ms)" + (error == null ? "" : "\r\n         " + error.Replace("\n", "\n         ")));
                     }
                 }
             };
@@ -93,7 +93,7 @@ namespace PacketsPlease.Tests
             foreach (var c in alone) run(c.Type, c.Tests);
 
             Line("");
-            Line("Проверок: " + total + ", с ошибкой: " + failed + ", время: " + clock.Elapsed.TotalSeconds.ToString("0.0") + " с");
+            Line("Tests: " + total + ", failed: " + failed + ", time: " + clock.Elapsed.TotalSeconds.ToString("0.0") + " s");
             if (output != null) File.WriteAllText(output, Report.ToString(), new UTF8Encoding(true));
             Temp.Clean();
             return failed == 0 && total > 0 ? 0 : 1;
@@ -110,20 +110,20 @@ namespace PacketsPlease.Tests
     static class Check
     {
         public static void That(bool condition, string message) { if (!condition) throw new CheckException(message); }
-        public static void Same<T>(T expected, T actual, string what = "") { if (!Equals(expected, actual)) throw new CheckException(what + " ждали «" + expected + "», получили «" + actual + "»"); }
+        public static void Same<T>(T expected, T actual, string what = "") { if (!Equals(expected, actual)) throw new CheckException(what + " expected '" + expected + "', got '" + actual + "'"); }
         public static void List(IEnumerable<string> actual, params string[] expected) => Same(string.Join(", ", expected), string.Join(", ", actual));
         public static async Task<T> Throws<T>(Func<Task> action) where T : Exception
         {
             try { await action().ConfigureAwait(false); }
             catch (T e) { return e; }
-            throw new CheckException("ждали ошибку " + typeof(T).Name);
+            throw new CheckException("expected an error " + typeof(T).Name);
         }
         public static async Task Until(Func<bool> condition, string what, int limit = 5000)
         {
             var watch = Stopwatch.StartNew();
             while (!condition())
             {
-                if (watch.ElapsedMilliseconds > limit) throw new CheckException("не дождались: " + what);
+                if (watch.ElapsedMilliseconds > limit) throw new CheckException("timed out waiting for: " + what);
                 await Task.Delay(10).ConfigureAwait(false);
             }
         }
@@ -139,7 +139,7 @@ namespace PacketsPlease.Tests
             Directory.CreateDirectory(folder);
             return folder;
         }
-        // WinDivert.dll занята до конца прогона, поэтому папку прошлого прогона убирает следующий
+        // WinDivert.dll stays in use until the end of the run, so the folder of the last run is removed by the next one
         public static void CleanOld()
         {
             foreach (var folder in Directory.GetDirectories(Path.GetTempPath(), "packetsplease-tests-*"))

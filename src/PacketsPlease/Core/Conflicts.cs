@@ -12,7 +12,7 @@ using Microsoft.Win32;
 
 namespace PacketsPlease.Core
 {
-    /// <summary>Чужие обходы и драйвер WinDivert. Без согласия пользователя чужое не останавливается.</summary>
+    /// <summary>Other bypass tools and the WinDivert driver. Nothing that is not ours is stopped without the user's consent.</summary>
     static class Conflicts
     {
         static readonly string[] ProcessNames = { "winws", "winws2", "goodbyedpi" };
@@ -45,7 +45,7 @@ namespace PacketsPlease.Core
             return found;
         }
 
-        /// <summary>Вызывается только после согласия пользователя.</summary>
+        /// <summary>Called only after the user agrees.</summary>
         public static async Task StopAsync(Found found)
         {
             foreach (var service in found.Services)
@@ -65,7 +65,7 @@ namespace PacketsPlease.Core
                 catch (Win32Exception e) { Log.Write("Не удалось остановить " + process.ProcessName + ": " + e.Message); }
         }
 
-        /// <summary>Где лежит загруженный сейчас драйвер, или null.</summary>
+        /// <summary>Where the currently loaded driver file is, or null.</summary>
         public static string DriverPath()
         {
             using (var key = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\WinDivert"))
@@ -75,7 +75,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>Выгружает WinDivert, если он загружен из нашей папки и никому больше не нужен.</summary>
+        /// <summary>Unloads WinDivert if it was loaded from our folder and nobody else needs it.</summary>
         public static async Task<bool> UnloadOwnDriverAsync(string root)
         {
             var driver = DriverPath();

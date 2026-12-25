@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 namespace PacketsPlease.UI
 {
-    /// <summary>Выпадающие списки и меню трея в тех же красках, что и окно.</summary>
+    /// <summary>Drop-down lists and the tray menu in the same colours as the window.</summary>
     static class Menus
     {
         public sealed class Row : ToolStripMenuItem
@@ -23,7 +23,7 @@ namespace PacketsPlease.UI
             }
         }
 
-        /// <summary>Карточка с состоянием в начале меню трея.</summary>
+        /// <summary>A card with the state at the top of the tray menu.</summary>
         public sealed class Card : ToolStripItem
         {
             public readonly string Head, Note;
@@ -98,7 +98,7 @@ namespace PacketsPlease.UI
             protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e) => e.Graphics.FillRectangle(Inks.Brush(0x483629), 12 * Scale, e.Item.Height / 2, e.Item.Width - 24 * Scale, Math.Max(1, (float)Math.Floor(Scale)));
         }
 
-        /// <summary>Задаёт размеры строк; ширина берётся по самой длинной.</summary>
+        /// <summary>Sets the size of the rows; the width comes from the longest one.</summary>
         public static void Measure(ToolStripDropDown menu, float scale, float least)
         {
             var text = menu.Items.OfType<Row>().Select(r => Letters.Width(r.Text, 20) + 62).DefaultIfEmpty(0).Max();
@@ -111,7 +111,7 @@ namespace PacketsPlease.UI
             menu.Renderer = new Look(scale);
             menu.BackColor = Inks.Rgb(0x1E1612);
             menu.DropShadowEnabled = true;
-            // длинный список стратегий плотнее, чтобы помещался на невысоком экране
+            // the long list of strategies is denser, so that it fits on a low screen
             var row = menu.Items.Count > 18 ? 26 : 32;
             int height = menu.Padding.Vertical, edge = (int)(4 * scale), last = menu.Items.Count - 1;
             foreach (ToolStripItem item in menu.Items)
@@ -123,12 +123,12 @@ namespace PacketsPlease.UI
                 height += item.Height + item.Margin.Vertical;
                 if (item is Row more && more.HasDropDownItems) Measure(more.DropDown, scale, 200);
             }
-            // размер задаём сами: Windows Forms добавляет место под значки, которых здесь нет
+            // we set the size ourselves: Windows Forms adds room for icons, and there are none here
             menu.AutoSize = false;
             menu.Size = new Size(width + 2, height);
         }
 
-        /// <summary>Список вариантов под полем выбора.</summary>
+        /// <summary>The list of options under a drop-down field.</summary>
         public static ContextMenuStrip Choose(IEnumerable<KeyValuePair<string, string>> options, string current, float scale, float width, Action<string> pick)
         {
             var menu = new ContextMenuStrip { Tag = "список" };

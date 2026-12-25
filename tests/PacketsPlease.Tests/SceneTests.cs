@@ -61,10 +61,10 @@ namespace PacketsPlease.Tests
                         s.Outs = new List<Visitor> { new Visitor { I = 4, D = 20 }, new Visitor { I = 6, D = 70.5 } };
                     })).Grid;
             }
-            throw new CheckException("неизвестный рисунок " + a[0]);
+            throw new CheckException("unknown picture " + a[0]);
         }
 
-        [Test("каждый рисунок совпадает с утверждённым дизайном по точкам")]
+        [Test("every picture matches the approved design dot by dot")]
         public static void Prototype()
         {
             string text;
@@ -77,18 +77,18 @@ namespace PacketsPlease.Tests
             {
                 var rows = picture.Split('\n');
                 var mine = Draw(rows[0].Split(' '));
-                Check.Same(rows.Length - 1, mine.Length, rows[0] + ": высота");
+                Check.Same(rows.Length - 1, mine.Length, rows[0] + ": height");
                 var count = 0;
                 for (var y = 0; y < mine.Length; y++)
                     for (var x = 0; x < mine[y].Length; x++)
                         if (rows[y + 1][x] != mine[y][x]) count++;
                 points += mine.Length * mine[0].Length;
                 differ += count;
-                // последний знак синуса у браузера и .NET может не совпасть, это единицы точек
+                // the last digit of a sine may differ between the browser and .NET; that is a few dots
                 if (count > mine.Length * mine[0].Length / 2000) wrong.Add(rows[0] + ": " + count);
             }
-            Suite.Line("         рисунков " + pictures.Length + ", точек " + points + ", отличается " + differ);
-            Check.That(pictures.Length > 150, "мало рисунков: " + pictures.Length);
+            Suite.Line("         pictures " + pictures.Length + ", dots " + points + ", different " + differ);
+            Check.That(pictures.Length > 150, "too few pictures: " + pictures.Length);
             Check.That(wrong.Count == 0, string.Join("; ", wrong));
         }
     }

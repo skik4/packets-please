@@ -6,11 +6,11 @@ using System.Threading.Tasks;
 namespace PacketsPlease.Core
 {
     /// <summary>
-    /// Новые выпуски самой программы. Скачивает и проверяет exe, а на место его ставит уже он сам, запущенный с ключом --update.
+    /// New releases of the program itself. Downloads and checks the exe; the exe then puts itself in place when started with --update.
     /// </summary>
     sealed class AppUpdater
     {
-        /// <summary>Если переименовать репозиторий, GitHub сам переведёт со старого адреса на новый.</summary>
+        /// <summary>If the repository is renamed, GitHub redirects from the old address by itself.</summary>
         public const string Repository = "skik4/packets-please";
         const string Latest = "https://api.github.com/repos/" + Repository + "/releases/latest";
 
@@ -29,17 +29,17 @@ namespace PacketsPlease.Core
             return a != null && b != null && a > b;
         }
 
-        /// <summary>Выпуск новее нынешнего. null: новее ничего нет.</summary>
+        /// <summary>A release newer than this one. null: nothing newer.</summary>
         public async Task<Release> LatestAsync(CancellationToken cancel)
         {
             string json;
             try { using (var client = new Updater.Http(cancel)) json = await client.TextAsync(api).ConfigureAwait(false); }
-            catch (NotThereException) { return null; } // выпусков ещё не было
+            catch (NotThereException) { return null; } // no releases yet
             var release = Updater.ReadRelease(json, ".exe", false);
             return release != null && IsNewer(release.Version, current) ? release : null;
         }
 
-        /// <summary>Скачивает exe и убеждается, что это он: размер, контрольная сумма, версия.</summary>
+        /// <summary>Downloads the exe and makes sure it is the right one: size, checksum, version.</summary>
         public async Task<string> DownloadAsync(Release release, IProgress<double> progress, CancellationToken cancel)
         {
             var from = new Uri(release.Url);
@@ -63,7 +63,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>Убирает скачанные и прежние exe, когда они больше не нужны.</summary>
+        /// <summary>Removes downloaded and previous exe files once they are no longer needed.</summary>
         public static void Clean(string temp)
         {
             if (!Directory.Exists(temp)) return;

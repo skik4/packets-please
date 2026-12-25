@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PacketsPlease.Core
 {
-    /// <summary>Журнал в data\log.txt. Хранится не больше двух файлов по мегабайту.</summary>
+    /// <summary>The log in data\log.txt. At most two files of one megabyte are kept.</summary>
     static class Log
     {
         const long Limit = 1 << 20;
@@ -20,7 +20,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>После этого журнал больше не пишется: папку удаляют.</summary>
+        /// <summary>Nothing is logged after this: the folder is being deleted.</summary>
         public static void Close()
         {
             lock (Gate) File = null;

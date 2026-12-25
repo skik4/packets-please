@@ -14,14 +14,14 @@ using Microsoft.Win32;
 namespace PacketsPlease.Core
 {
     /// <summary>
-    /// Установка без мастера: программа кладёт себя в Program Files, делает ярлык в «Пуске»
-    /// и запись в списке программ. Удаление убирает всё, что было создано.
+    /// Installation without a wizard: the program copies itself to Program Files, makes a Start menu shortcut
+    /// and an entry in the list of programs. Removal deletes everything that was created.
     /// </summary>
     sealed class Installer
     {
-        /// <summary>Имя для файлов, папок, реестра и планировщика: без запятой и пробела.</summary>
+        /// <summary>The name for files, folders, the registry and the scheduler: no comma, no space.</summary>
         public const string Name = "PacketsPlease";
-        /// <summary>Имя, которое видит человек.</summary>
+        /// <summary>The name that people see.</summary>
         public const string Title = "Packets, Please";
         const string Licenses = "LICENSES.txt";
         const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + Name;
@@ -34,20 +34,20 @@ namespace PacketsPlease.Core
 
         public Installer(string home) => Home = home;
 
-        /// <summary>Ярлык, запись в списке приложений и автозапуск есть только у установленной копии. Запущенная из другой папки их не трогает.</summary>
+        /// <summary>Only the installed copy has a shortcut, an entry in the list of apps and autostart. A copy started from another folder does not touch them.</summary>
         public bool OwnsSystem => string.Equals(Path.GetFullPath(Home), Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Name)), StringComparison.OrdinalIgnoreCase);
 
         public static string Self => Assembly.GetExecutingAssembly().Location;
         public bool IsInstalledCopy => string.Equals(Path.GetFullPath(Self), Path.GetFullPath(Exe), StringComparison.OrdinalIgnoreCase);
 
         public static string VersionOf(string exe) => File.Exists(exe) ? FileVersionInfo.GetVersionInfo(exe).FileVersion : null;
-        /// <summary>Версия этой программы без последнего нуля: 0.1.0.</summary>
+        /// <summary>The version of this program without the last zero: 0.1.0.</summary>
         public static readonly string OwnVersion = Short(VersionOf(Self));
         static string Short(string version) => Updater.Parse(version)?.ToString(3) ?? version;
 
-        /// <summary>Установлен ровно этот файл. Одной версии мало: сборки с одним номером бывают разные.</summary>
+        /// <summary>Exactly this file is installed. The same version is not enough: builds with one number can differ.</summary>
         public bool HasSameFile => File.Exists(Exe) && Updater.Sha256(Exe) == Updater.Sha256(Self);
-        /// <summary>Установленная версия, если она новее этой, иначе null.</summary>
+        /// <summary>The installed version if it is newer than this one, otherwise null.</summary>
         public string NewerInstalled => AppUpdater.IsNewer(VersionOf(Exe), OwnVersion) ? Short(VersionOf(Exe)) : null;
 
         string Previous => Path.Combine(Home, "data", "temp", "previous.exe");
@@ -55,7 +55,7 @@ namespace PacketsPlease.Core
         public void Install()
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Previous));
-            // сначала рядом, потом замена: выключение компьютера не оставит половину программы
+            // write next to it first, then swap: a power cut will not leave half a program
             var fresh = Exe + ".new";
             File.Copy(Self, fresh, true);
             for (var i = 0; ; i++)
@@ -65,7 +65,7 @@ namespace PacketsPlease.Core
                     else File.Move(fresh, Exe);
                     break;
                 }
-                // прежняя копия может ещё закрываться
+                // the previous copy may still be closing
                 catch (Exception e) when (i < 20 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(250); }
 
             using (var notices = Assembly.GetExecutingAssembly().GetManifestResourceStream("licenses"))
@@ -76,7 +76,7 @@ namespace PacketsPlease.Core
             Log.Write("Программа установлена в " + Home);
         }
 
-        /// <summary>Новая версия не запустилась: возвращаем прежнюю. false: возвращать нечего.</summary>
+        /// <summary>The new version did not start: bring the previous one back. false: there is nothing to bring back.</summary>
         public bool Restore()
         {
             if (!File.Exists(Previous)) return false;
@@ -111,7 +111,7 @@ namespace PacketsPlease.Core
             Marshal.FinalReleaseComObject(shell);
         }
 
-        /// <summary>Удаляет записи и файлы. Саму папку добирает скрытая команда, когда программа закроется.</summary>
+        /// <summary>Removes entries and files. The folder itself is cleaned up by a hidden command after the program closes.</summary>
         public async Task UninstallAsync()
         {
             await SetAutostartAsync(false).ConfigureAwait(false);
@@ -123,19 +123,19 @@ namespace PacketsPlease.Core
             }
 
             Log.Close();
-            // только то, что создала сама программа: чужие файлы в папке останутся
+            // only what the program itself created: other files in the folder stay
             foreach (var folder in new[] { "core", "data" }.Select(f => Path.Combine(Home, f)).Where(Directory.Exists))
                 try { Directory.Delete(folder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
 
-        /// <summary>Запускается последней, перед самым выходом.</summary>
+        /// <summary>Called last, right before exit.</summary>
         public void RemoveSelfAfterExit()
         {
             var script = "for /l %i in (1,1,30) do @(if exist \"" + Home + "\" (ping -n 2 127.0.0.1 >nul & del /f /q \"" + Exe + "\" \"" + Path.Combine(Home, Licenses) + "\" & rd /s /q \"" + Path.Combine(Home, "core") + "\" & rd /s /q \"" + Path.Combine(Home, "data") + "\" & rd \"" + Home + "\")) 2>nul";
             Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /s /c \"" + script + "\"") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetTempPath() });
         }
 
-        // ---------- запуск вместе с Windows ----------
+        // ---------- starting with Windows ----------
 
         public async Task<bool> AutostartAsync() => OwnsSystem && await Tool.RunAsync("schtasks.exe", "/query /tn " + Name).ConfigureAwait(false) == 0;
 
@@ -156,7 +156,7 @@ namespace PacketsPlease.Core
             finally { File.Delete(file); }
         }
 
-        // задание планировщика с высшими правами: при входе в Windows не появляется запрос UAC
+        // a scheduled task with highest privileges: no UAC prompt at sign-in
         public static string TaskXml(string exe, string user) =>
             "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
             "<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +

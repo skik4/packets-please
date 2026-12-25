@@ -7,7 +7,7 @@ using PacketsPlease.Scene;
 
 namespace PacketsPlease.UI
 {
-    /// <summary>Значок в трее: штамп, цвет показывает состояние.</summary>
+    /// <summary>The tray icon: a stamp whose colour shows the state.</summary>
     static class StampIcon
     {
         struct Set { public int Body, High, Low, Pad; }
@@ -57,7 +57,7 @@ namespace PacketsPlease.UI
             return Resize(px, grid, size);
         }
 
-        // усреднение по площади: при 20 и 24 точках значок не теряет линий
+        // averaging by area: the icon loses no lines at 20 and 24 dots
         static Bitmap Resize(int[] px, int from, int to)
         {
             const int n = 8;

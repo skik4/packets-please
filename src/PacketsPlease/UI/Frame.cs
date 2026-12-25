@@ -6,8 +6,8 @@ using System.Runtime.InteropServices;
 namespace PacketsPlease.UI
 {
     /// <summary>
-    /// Кадр в точках экрана. Целые масштабы повторяют точку, дробные смешивают соседние по площади,
-    /// поэтому линии остаются ровными и при 125, и при 150 процентах. Пересчитывается только изменившаяся часть.
+    /// A frame in screen dots. Whole scales repeat a dot, fractional ones blend neighbours by area,
+    /// so lines stay even both at 125 and at 150 percent. Only the changed part is recomputed.
     /// </summary>
     sealed class Frame : IDisposable
     {
@@ -38,7 +38,7 @@ namespace PacketsPlease.UI
             rows = Cells(Height, fromHeight, scale);
         }
 
-        // точка экрана накрывает одну или две исходные; вес второй — от 0 до 256
+        // a screen dot covers one or two source dots; the weight of the second is from 0 to 256
         static Cell[] Cells(int count, int from, double scale)
         {
             var cells = new Cell[count];
@@ -53,7 +53,7 @@ namespace PacketsPlease.UI
             return cells;
         }
 
-        /// <summary>Принимает новый кадр и возвращает изменившийся прямоугольник экрана.</summary>
+        /// <summary>Takes a new frame and returns the changed rectangle of the screen.</summary>
         public Rectangle Take(int[] source)
         {
             int left = fromWidth, right = -1, top = fromHeight, bottom = -1;

@@ -11,7 +11,7 @@ using PacketsPlease.UI;
 
 namespace PacketsPlease.Tests
 {
-    /// <summary>Окно без экрана: снимки каждого состояния и долгая жизнь сцены.</summary>
+    /// <summary>The window without a screen: shots of every state and the long life of the scene.</summary>
     [Alone]
     static class WindowTests
     {
@@ -32,7 +32,7 @@ namespace PacketsPlease.Tests
                 settings.Strategy = "ALT11";
                 settings.CoreChecked = DateTime.Today.AddHours(14).AddMinutes(10);
                 var engine = new FakeEngine();
-                Control = new Controller(engine, new FakeProbe(engine), new Updater(Path.Combine(root, "core"), root, "http://127.0.0.1:1/"), settings, Path.Combine(root, "core"), () => "дом");
+                Control = new Controller(engine, new FakeProbe(engine), new Updater(Path.Combine(root, "core"), root, "http://127.0.0.1:1/"), settings, Path.Combine(root, "core"), () => "home");
             }
             public void SetAutostart(bool on) { Autostart = on; Asked.Add("autostart"); }
             public void TurnOn() => Asked.Add("on");
@@ -57,7 +57,7 @@ namespace PacketsPlease.Tests
 
         static void Beats(MainWindow window, int count) { for (var i = 0; i < count; i++) window.Beat(); }
 
-        [Test("снимки всех состояний и листов")]
+        [Test("shots of all states and sheets")]
         public static void States()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -89,7 +89,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("время проверки ядра после перезапуска показано по местным часам")]
+        [Test("the time of the core check is shown in local time after a restart")]
         public static void LocalTime()
         {
             var file = Path.Combine(Temp.Folder(), "settings.json");
@@ -100,7 +100,7 @@ namespace PacketsPlease.Tests
             Check.Same(now.ToString("dd HH:mm:ss"), Settings.Load(file).CoreChecked.Value.ToString("dd HH:mm:ss"));
         }
 
-        [Test("снимки при 125, 150 и 200 процентах")]
+        [Test("shots at 125, 150 and 200 percent")]
         public static void Scales()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -110,12 +110,12 @@ namespace PacketsPlease.Tests
                     window.Apply(Now(Mode.On, true, true));
                     window.Stage.Jump(Mode.On);
                     window.Beat();
-                    Check.Same((int)Math.Round(680 * scale), window.ClientSize.Width, "ширина");
+                    Check.Same((int)Math.Round(680 * scale), window.ClientSize.Width, "width");
                     Save(window, "scale" + (int)(scale * 100));
                 }
         }
 
-        [Test("включение: посетитель, страницы, штамп и только потом «проход открыт»")]
+        [Test("turning on: a visitor, pages, a stamp and only then 'the way is open'")]
         public static void Enabling()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -123,23 +123,23 @@ namespace PacketsPlease.Tests
                 window.Rescale(1);
                 var s = window.Stage;
                 window.Apply(Now(Mode.Off));
-                Check.Same(Art.Closed, s.Pass.Spread, "до включения паспорт закрыт;");
+                Check.Same(Art.Closed, s.Pass.Spread, "the passport is closed before turning on;");
                 window.Apply(Now(Mode.Checking));
                 var pages = new HashSet<int>();
                 for (var i = 0; i < 400; i++) { window.Beat(); pages.Add(s.Pass.Spread); if (i % 20 == 0 && i < 200) Save(window, "enable" + i.ToString("000")); }
-                Check.That(pages.Contains(0) && pages.Contains(1) && pages.Contains(2) && !pages.Contains(Art.Visa), "страницы: " + string.Join(",", pages));
+                Check.That(pages.Contains(0) && pages.Contains(1) && pages.Contains(2) && !pages.Contains(Art.Visa), "pages: " + string.Join(",", pages));
                 Check.Same(Mode.Checking, s.View);
                 window.Apply(Now(Mode.On, true, true));
                 var beats = 0;
                 while (s.View != Mode.On && beats++ < 200) window.Beat();
                 Check.Same("ПРОПУЩЕНО", s.Pass.Ink);
-                Check.Same(Art.Visa, s.Pass.Spread, "разворот");
-                Check.That(beats < 50, "штамп ждали тактов: " + beats);
+                Check.Same(Art.Visa, s.Pass.Spread, "spread");
+                Check.That(beats < 50, "ticks spent waiting for the stamp: " + beats);
                 Save(window, "stamped");
             }
         }
 
-        [Test("подбор: на стол ложатся те бумаги, которые проверяет программа")]
+        [Test("search: the papers put on the desk are the ones the program is checking")]
         public static void Searching()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -156,7 +156,7 @@ namespace PacketsPlease.Tests
                     window.PaperLaid(names[i], i + 1, 24);
                     window.Apply(Now(Mode.Searching, more: x => { x.Trying = names[n]; x.Step = n + 1; x.Total = 24; }));
                     Beats(window, 30);
-                    Check.Same(names[i].ToUpperInvariant(), s.Sheet?.Name, "бумага");
+                    Check.Same(names[i].ToUpperInvariant(), s.Sheet?.Name, "paper");
                     Save(window, "search" + i + "a");
                     window.PaperJudged(i == names.Length - 1);
                     Beats(window, 24);
@@ -166,12 +166,12 @@ namespace PacketsPlease.Tests
                 window.Apply(Now(Mode.On, true, true));
                 Beats(window, 90);
                 Check.Same(Mode.On, s.View);
-                Check.That(s.Sheet == null && s.Pile.Count == 0, "бумаги остались на столе");
+                Check.That(s.Sheet == null && s.Pile.Count == 0, "papers were left on the desk");
                 Check.Same("ПРОПУЩЕНО", s.Pass.Ink);
             }
         }
 
-        [Test("подбор быстрее анимации: сцена догоняет и не застревает")]
+        [Test("the search is faster than the animation: the scene catches up and does not get stuck")]
         public static void Hurry()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -183,11 +183,11 @@ namespace PacketsPlease.Tests
                 window.Apply(Now(Mode.On, true, true));
                 Beats(window, 260);
                 Check.Same(Mode.On, s.View);
-                Check.That(s.Sheet == null, "бумага осталась");
+                Check.That(s.Sheet == null, "a paper was left");
             }
         }
 
-        [Test("смена: очередь идёт, на столе паспорт того, кто у окна, никто ни с кем не пересекается")]
+        [Test("the shift: the queue moves, the passport on the desk belongs to whoever is at the window, nobody runs into anybody")]
         public static void Shift()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -201,17 +201,17 @@ namespace PacketsPlease.Tests
                 {
                     window.Beat();
                     if (s.Guest != null) seen.Add(s.Guest.I);
-                    if (s.Green == Stage.Drop) { passed++; Check.Same(s.Guest?.I ?? -1, s.Pass.I, "штамп в чужой паспорт;"); }
-                    if (s.Guest != null && s.Exit != null) Check.That(s.Exit.X - s.Guest.X > 60, "у окна двое: " + s.Guest.X + " и " + s.Exit.X);
-                    for (var j = 1; j < s.Line.Count; j++) Check.That(s.Line[j].T - s.Line[j - 1].T > 5, "в очереди наступают на ноги");
+                    if (s.Green == Stage.Drop) { passed++; Check.Same(s.Guest?.I ?? -1, s.Pass.I, "a stamp in someone else's passport;"); }
+                    if (s.Guest != null && s.Exit != null) Check.That(s.Exit.X - s.Guest.X > 60, "two people at the window: " + s.Guest.X + " and " + s.Exit.X);
+                    for (var j = 1; j < s.Line.Count; j++) Check.That(s.Line[j].T - s.Line[j - 1].T > 5, "people step on each other's feet in the queue");
                     if (Shots != null && i < 260 && i % 10 == 0) Save(window, "shift" + i.ToString("000"));
                 }
-                Check.That(seen.Count >= 18, "за пять минут прошло " + seen.Count);
-                Check.That(s.Line.Count < 60, "очередь растёт: " + s.Line.Count);
+                Check.That(seen.Count >= 18, "passed in five minutes: " + seen.Count);
+                Check.That(s.Line.Count < 60, "the queue is growing: " + s.Line.Count);
             }
         }
 
-        [Test("тысяча случайных переключений: сцена всегда приходит к настоящему состоянию")]
+        [Test("a thousand random switches: the scene always arrives at the real state")]
         public static void Mash()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -227,31 +227,31 @@ namespace PacketsPlease.Tests
                     for (var i = random.Next(30); i > 0; i--) window.Stage.Tick();
                     if (round % 50 != 49) continue;
                     for (var i = 0; i < 700 && window.Stage.View != mode; i++) window.Stage.Tick();
-                    Check.Same(mode, window.Stage.View, "проход " + round + ":");
+                    Check.Same(mode, window.Stage.View, "the way " + round + ":");
                     window.Beat();
                 }
             }
         }
 
-        [Test("у каждой точки каждого слоя есть краска")]
+        [Test("every dot of every layer has a colour")]
         public static void Colours()
         {
-            var layers = new List<(string, char[][], int[])> { ("стол", Art.Desk().Grid, Palette.Desk), ("кабинка", Art.Booth().Grid, Palette.Booth), ("коридор", Art.Corridor().Grid, Palette.Corridor), ("штора", Art.Shutter(1).Grid, Palette.Shutter), ("улица", Art.Street(true, true, 'k').Grid, Palette.Street) };
+            var layers = new List<(string, char[][], int[])> { ("desk", Art.Desk().Grid, Palette.Desk), ("booth", Art.Booth().Grid, Palette.Booth), ("corridor", Art.Corridor().Grid, Palette.Corridor), ("shutter", Art.Shutter(1).Grid, Palette.Shutter), ("street", Art.Street(true, true, 'k').Grid, Palette.Street) };
             for (var k = 0; k < 8; k++)
             {
-                layers.Add(("человек " + k, Art.Person(k), Palette.Person(k)));
-                layers.Add(("обложка " + k, Art.CoverArt(k), Palette.PassportOf(k)));
-                layers.Add(("виза " + k, Art.PageArt(Art.Visa, 0, k, "ПРОПУЩЕНО"), Palette.PassportOf(k)));
-                layers.Add(("бумага " + k, Art.PaperArt(k, k, 3, "ALT2", "ОТКАЗ", 24), Palette.Papers));
+                layers.Add(("person " + k, Art.Person(k), Palette.Person(k)));
+                layers.Add(("cover " + k, Art.CoverArt(k), Palette.PassportOf(k)));
+                layers.Add(("visa " + k, Art.PageArt(Art.Visa, 0, k, "ПРОПУЩЕНО"), Palette.PassportOf(k)));
+                layers.Add(("paper " + k, Art.PaperArt(k, k, 3, "ALT2", "ОТКАЗ", 24), Palette.Papers));
             }
             foreach (var (name, grid, colors) in layers)
             {
                 var missing = grid.SelectMany(r => r).Where(c => c != '.' && colors[c] == 0).Distinct().ToArray();
-                Check.That(missing.Length == 0, name + ": нет красок " + new string(missing));
+                Check.That(missing.Length == 0, name + ": no colours for " + new string(missing));
             }
         }
 
-        [Test("такт с перерисовкой укладывается в малую долю времени")]
+        [Test("a tick with repainting takes a small part of its time")]
         public static void Speed()
         {
             using (var window = new MainWindow(new Shell()) { Rehearsal = true })
@@ -264,8 +264,8 @@ namespace PacketsPlease.Tests
                     var watch = System.Diagnostics.Stopwatch.StartNew();
                     Beats(window, 600);
                     var each = watch.Elapsed.TotalMilliseconds / 600;
-                    Suite.Line("         масштаб " + scale * 100 + " %: " + each.ToString("0.00") + " мс на такт из 50");
-                    Check.That(each < 12, "слишком долго");
+                    Suite.Line("         scale " + scale * 100 + " %: " + each.ToString("0.00") + " ms per tick out of 50");
+                    Check.That(each < 12, "too long");
                 }
         }
     }

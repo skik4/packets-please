@@ -28,7 +28,7 @@ namespace PacketsPlease.Core
 
     enum GameFilter { Off, All, Tcp, Udp }
 
-    /// <summary>Папка с распакованной сборкой Flowseal: стратегии, переменные, списки и переключатели.</summary>
+    /// <summary>A folder with an unpacked Flowseal build: strategies, variables, lists and switches.</summary>
     sealed class CoreFolder
     {
         const string Placeholder = "domain.example.abc";
@@ -43,7 +43,7 @@ namespace PacketsPlease.Core
         public string Winws => At(@"bin\winws2.exe");
         string At(string relative) => System.IO.Path.Combine(Path, relative);
 
-        /// <summary>Номер из service.bat: он точнее имени папки.</summary>
+        /// <summary>The number from service.bat: it is more reliable than the folder name.</summary>
         public string Version
         {
             get
@@ -55,7 +55,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>Проверяет, что сборку понимает эта программа. Иначе объясняет, чего не хватает.</summary>
+        /// <summary>Checks that this program understands the build. Otherwise explains what is missing.</summary>
         public void Validate()
         {
             foreach (var file in new[] { "service.bat", @"bin\winws2.exe", @"bin\WinDivert.dll", @"bin\WinDivert64.sys" })
@@ -85,22 +85,22 @@ namespace PacketsPlease.Core
             return match.Success ? match.Groups[1].Value.Trim() : file;
         }
 
-        // general первой, дальше ALT, ALT2 … ALT10: числа сравниваются как числа
+        // general first, then ALT, ALT2 … ALT10: numbers are compared as numbers
         static string SortKey(string name) => (name == "general" ? "0" : "1") + Regex.Replace(name.ToUpperInvariant(), @"\d+", m => m.Value.PadLeft(6, '0'));
 
         public Strategy Find(string name) => Strategies.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>Собирает параметры winws2.exe для стратегии. Значения переменных считает сам service.bat.</summary>
+        /// <summary>Builds the winws2.exe arguments for a strategy. The values of the variables are computed by service.bat itself.</summary>
         public async Task<string> ArgumentsAsync(Strategy strategy, CancellationToken cancel)
         {
             var batch = BatchFile.Read(strategy.File);
             var variables = await ServiceVariables.LoadAsync(Path, batch.Loaders, cancel).ConfigureAwait(false);
-            // пустой может быть одна переменная, но не все сразу: тогда service.bat просто не отработал
+            // one variable may be empty, but not all at once: that means service.bat did not work
             if (batch.Needs.Any() && !batch.Needs.Any(variables.ContainsKey)) throw new CoreException("service.bat не задал настройки стратегии");
             return batch.Arguments(variables);
         }
 
-        // ---------- переключатели ----------
+        // ---------- switches ----------
 
         string GameFile => At(@"utils\game_filter.enabled");
         string YoutubeFile => At(@"utils\youtube_ws.enabled");
@@ -124,14 +124,14 @@ namespace PacketsPlease.Core
             }
             set
             {
-                // диапазоны портов, если их задавали в service.bat, остаются как были
+                // port ranges stay as they are if they were set in service.bat
                 var ranges = File.Exists(GameFile) ? File.ReadAllLines(GameFile).Where(l => Regex.IsMatch(l, @"^\s*(tcp|udp)\s*=\s*\d", RegexOptions.IgnoreCase)).ToList() : new List<string>();
                 var mode = value == GameFilter.Off ? "disabled" : value.ToString().ToLowerInvariant();
                 Write(GameFile, new[] { "mode=" + mode }.Concat(ranges));
             }
         }
 
-        /// <summary>Режимы YouTube берутся из service.bat, поэтому новые появятся сами после обновления ядра.</summary>
+        /// <summary>YouTube modes come from service.bat, so new ones appear by themselves after a core update.</summary>
         public IReadOnlyList<string> YoutubeModes
         {
             get
@@ -154,18 +154,18 @@ namespace PacketsPlease.Core
             set => Write(YoutubeFile, new[] { "mode=" + value });
         }
 
-        // ---------- свои домены ----------
+        // ---------- own domains ----------
 
         string DomainsFile => At(@"lists\list-general-user.txt");
 
         public string[] Domains
         {
             get => !File.Exists(DomainsFile) ? new string[0] : File.ReadAllLines(DomainsFile).Select(l => l.Trim()).Where(l => l.Length > 0 && l[0] != '#' && l != Placeholder).ToArray();
-            // пустой список winws2 понял бы как «все сайты», поэтому заглушка остаётся
+            // winws2 would read an empty list as "all sites", so the placeholder stays
             set => Write(DomainsFile, new[] { "# Never leave this file empty" }.Concat(value.Length > 0 ? value : new[] { Placeholder }));
         }
 
-        /// <summary>Приводит строку пользователя к домену: адрес целиком, заглавные буквы и кириллица допустимы.</summary>
+        /// <summary>Turns a line typed by the user into a domain: a full address, capital letters and Cyrillic are fine.</summary>
         public static string NormalizeDomain(string text)
         {
             var value = (text ?? "").Trim().ToLowerInvariant();
@@ -180,7 +180,7 @@ namespace PacketsPlease.Core
             return Regex.IsMatch(value, @"^([a-z0-9_]([a-z0-9_\-]{0,61}[a-z0-9_])?\.)+[a-z0-9\-]{2,63}$") ? (exact ? "^" : "") + value : null;
         }
 
-        /// <summary>Переносит всё, что настроил пользователь, из прежней версии ядра.</summary>
+        /// <summary>Carries over everything the user has set up in the previous core version.</summary>
         public void TakeUserFilesFrom(CoreFolder old)
         {
             foreach (var file in UserFiles)

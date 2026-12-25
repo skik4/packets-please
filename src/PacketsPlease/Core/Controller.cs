@@ -10,7 +10,7 @@ namespace PacketsPlease.Core
     enum Mode { Off, Checking, Searching, On, Problem }
     enum SiteState { Closed, Waiting, Open }
 
-    /// <summary>Состояние целиком, одним неизменяемым снимком: окно и трей читают только его.</summary>
+    /// <summary>The whole state as one immutable snapshot: the window and the tray read nothing else.</summary>
     sealed class Snapshot
     {
         public Mode Mode;
@@ -18,16 +18,16 @@ namespace PacketsPlease.Core
         public SiteState YouTube, Discord;
         public int Step, Total;
         public DateTime? CheckedAt;
-        /// <summary>Короткая причина для журнала на столе: «нет интернета», «winws2 закрылся».</summary>
+        /// <summary>A short reason for the journal on the desk: "no internet", "winws2 closed".</summary>
         public string Note = "";
         public Release Update;
-        /// <summary>Выпуск самой программы новее нынешнего.</summary>
+        /// <summary>A release of the program itself that is newer than this one.</summary>
         public Release NewApp;
         public string Core;
         public double? Download;
-        /// <summary>Скачивается сама программа, а не ядро.</summary>
+        /// <summary>The program itself is being downloaded, not the core.</summary>
         public bool LoadingApp;
-        /// <summary>Что предложить поставить: сначала программу, новому ядру может понадобиться она. Посреди проверки не предлагаем: обновление её оборвёт.</summary>
+        /// <summary>What to offer. The program goes first, because a new core may need it. Nothing is offered during a check: an update would interrupt it.</summary>
         public Release Offer => Download != null || Mode == Mode.Checking || Mode == Mode.Searching ? null : NewApp ?? Update;
         public bool OfferIsApp => Offer != null && Offer == NewApp;
         public Snapshot With(Action<Snapshot> change) { var copy = (Snapshot)MemberwiseClone(); change(copy); return copy; }
@@ -36,8 +36,8 @@ namespace PacketsPlease.Core
     enum Notice { CoreFailed, NothingFound, NotNeeded, NoInternet, Broke, Fixed, Updated, RolledBack, AppFailed }
 
     /// <summary>
-    /// Мозг программы: включает, проверяет, подбирает, чинит и обновляет.
-    /// Одновременно идёт одно дело; новое отменяет предыдущее и ждёт, пока оно уберёт за собой.
+    /// The brain of the program: turns on, checks, searches, repairs and updates.
+    /// One job runs at a time; a new one cancels the previous one and waits until it has cleaned up.
     /// </summary>
     sealed class Controller : ISearchWatcher, IDisposable
     {
@@ -52,7 +52,7 @@ namespace PacketsPlease.Core
         Snapshot state = new Snapshot();
         string checkedNetwork;
 
-        /// <summary>Пауза между повторными проверками перед тем, как признать поломку.</summary>
+        /// <summary>Pause between repeated checks before a strategy is considered broken.</summary>
         public TimeSpan Retry = TimeSpan.FromSeconds(12);
 
         public Settings Settings { get; }
@@ -64,9 +64,9 @@ namespace PacketsPlease.Core
         public event Action<bool> PaperJudged;
         public event Action<Notice, string> Noticed;
 
-        /// <summary>Обновление самой программы. У копии, запущенной из другой папки, его нет.</summary>
+        /// <summary>Updates of the program itself. A copy started from another folder has none.</summary>
         public AppUpdater Self;
-        /// <summary>Запускает скачанную версию. Если она взялась за дело, программа закроется раньше, чем это закончится.</summary>
+        /// <summary>Starts the downloaded version. If it gets to work, this program closes before the task ends.</summary>
         public Func<string, CancellationToken, Task> Launch;
 
         public Controller(IEngine engine, IProbe probe, Updater updater, Settings settings, string coreRoot, Func<string> network)
@@ -97,7 +97,7 @@ namespace PacketsPlease.Core
             Changed?.Invoke();
         }
 
-        // ---------- очередь дел ----------
+        // ---------- job queue ----------
 
         Task Run(string what, Func<CancellationToken, Task> work)
         {
@@ -116,7 +116,7 @@ namespace PacketsPlease.Core
                 catch (OperationCanceledException) { Log.Write(what + ": отменено"); }
                 catch (Exception e)
                 {
-                    // сюда попадает любая поломка дела: программа должна вернуться в понятное состояние
+                    // any failure of a job ends up here: the program must return to a clear state
                     Log.Write(what + ": " + (e is CoreException ? e.Message : e.ToString()));
                     await engine.StopAsync().ConfigureAwait(false);
                     Set(s => { s.Mode = Mode.Off; s.Download = null; s.YouTube = s.Discord = SiteState.Closed; s.Note = ""; });
@@ -130,9 +130,9 @@ namespace PacketsPlease.Core
             });
         }
 
-        // ---------- кнопки ----------
+        // ---------- buttons ----------
 
-        /// <summary>«Пропустить»: если в этой сети уже что-то работало, включает это, иначе сразу подбирает.</summary>
+        /// <summary>"Let through": turns on what already worked in this network, otherwise starts a search.</summary>
         public Task TurnOn() => Run("Включение", async cancel =>
         {
             Waiting(Mode.Checking);
@@ -149,7 +149,7 @@ namespace PacketsPlease.Core
             await StartAsync(Core.Find(name) ?? throw new CoreException("Нет стратегии " + name), false, cancel).ConfigureAwait(false);
         });
 
-        /// <summary>Выбор в списке, пока обход выключен: только запоминаем.</summary>
+        /// <summary>A choice from the list while the bypass is off: only remember it.</summary>
         public void Prefer(string name)
         {
             Settings.Strategy = name;
@@ -165,7 +165,7 @@ namespace PacketsPlease.Core
             await SearchAsync(null, cancel).ConfigureAwait(false);
         });
 
-        /// <summary>«Попробовать другую»: проверка довольна, а человек нет.</summary>
+        /// <summary>"Try another": the check is happy, the person is not.</summary>
         public Task TryAnother() => Run("Другая стратегия", async cancel =>
         {
             Waiting(Mode.Searching);
@@ -184,7 +184,7 @@ namespace PacketsPlease.Core
             await Conflicts.UnloadOwnDriverAsync(coreRoot).ConfigureAwait(false);
         });
 
-        /// <summary>Перезапуск после смены доменов, режима YouTube или фильтра для игр.</summary>
+        /// <summary>Restart after a change of domains, YouTube mode or game filter.</summary>
         public Task Restart()
         {
             var now = State;
@@ -199,7 +199,7 @@ namespace PacketsPlease.Core
             Set(s => { s.Mode = Mode.Checking; s.Strategy = strategy.Name; });
             await engine.StartAsync(Core, strategy, cancel).ConfigureAwait(false);
             var report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
-            // первая попытка может попасть на ещё не прогретое соединение
+            // the first attempt may hit a connection that is not warmed up yet
             if (!report.All) report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
             Log.Write("Проверка " + strategy.Name + ": " + report);
             if (report.None && searchIfFails && await probe.InternetAsync(cancel).ConfigureAwait(false))
@@ -277,9 +277,9 @@ namespace PacketsPlease.Core
             PaperJudged?.Invoke(fits);
         }
 
-        // ---------- присмотр за включённым обходом ----------
+        // ---------- watching over a running bypass ----------
 
-        /// <summary>Проверка после включения, смены сети, сна и раз в десять минут.</summary>
+        /// <summary>A check after turning on, a network change, sleep, and every ten minutes.</summary>
         public Task CheckHealth()
         {
             lock (gate) if (current != null || state.Mode != Mode.On && state.Mode != Mode.Problem) return Task.CompletedTask;
@@ -300,7 +300,7 @@ namespace PacketsPlease.Core
                     }
                 }
 
-                // поломка признаётся только после трёх неудач подряд
+                // a strategy counts as broken only after three failures in a row
                 SiteReport report = null;
                 for (var i = 0; i < 3; i++)
                 {
@@ -330,7 +330,7 @@ namespace PacketsPlease.Core
             });
         }
 
-        /// <summary>Программа сама что-то сменила или проверила, и открыто не всё: человек об этом иначе не узнает.</summary>
+        /// <summary>The program changed or checked something by itself and not everything is open: the person would not know otherwise.</summary>
         void TellIfShut(string before, string after = "")
         {
             var now = State;
@@ -352,7 +352,7 @@ namespace PacketsPlease.Core
             });
         }
 
-        // ---------- ядро ----------
+        // ---------- core ----------
 
         async Task NeedCoreAsync(CancellationToken cancel)
         {
@@ -375,7 +375,7 @@ namespace PacketsPlease.Core
             Set(s => { s.Download = null; s.Update = null; });
         }
 
-        /// <summary>Спрашивает GitHub о новом выпуске. Возвращает false, если спросить не вышло.</summary>
+        /// <summary>Asks GitHub about a new release. Returns false if it could not ask.</summary>
         public async Task<bool> LookForUpdate(CancellationToken cancel = default(CancellationToken))
         {
             var known = true;
@@ -406,7 +406,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>Ставит то, что предложено.</summary>
+        /// <summary>Installs what is offered.</summary>
         public Task TakeOffer()
         {
             var now = State;
@@ -432,7 +432,7 @@ namespace PacketsPlease.Core
             Noticed?.Invoke(Notice.AppFailed, "Программа не обновилась: " + why);
         });
 
-        /// <summary>Ставит новое ядро. Если с ним стало хуже, возвращает прежнее.</summary>
+        /// <summary>Installs a new core. If things get worse with it, brings the previous one back.</summary>
         public Task UpdateCore() => Run("Обновление ядра", async cancel =>
         {
             var before = State;
@@ -509,7 +509,7 @@ namespace PacketsPlease.Core
         }
     }
 
-    /// <summary>Идёт ли на экране игра или показ: тогда программа не отвлекает.</summary>
+    /// <summary>Whether a game or a presentation is on the screen: then the program does not disturb.</summary>
     static class Screen
     {
         public static Func<bool> Override;

@@ -7,7 +7,7 @@ using System.Web.Script.Serialization;
 
 namespace PacketsPlease.Core
 {
-    /// <summary>Настройки в data\settings.json.</summary>
+    /// <summary>Settings in data\settings.json.</summary>
     sealed class Settings
     {
         const int KnownPerNetwork = 5, NetworksKept = 40;
@@ -18,7 +18,7 @@ namespace PacketsPlease.Core
         public bool AutoFix { get; set; } = true;
         public bool WasOn { get; set; }
         public DateTime? CoreChecked { get; set; }
-        /// <summary>Сеть → стратегии, которые в ней работали; последняя удачная первой.</summary>
+        /// <summary>Network → strategies that worked in it, the latest successful one first.</summary>
         public Dictionary<string, List<string>> Networks { get; set; } = new Dictionary<string, List<string>>();
 
         string file;
@@ -37,7 +37,7 @@ namespace PacketsPlease.Core
             }
             settings = settings ?? new Settings();
             settings.Networks = settings.Networks ?? new Dictionary<string, List<string>>();
-            // в файле время по Гринвичу
+            // the file keeps UTC time
             settings.CoreChecked = settings.CoreChecked?.ToLocalTime();
             settings.file = file;
             return settings;
@@ -48,7 +48,7 @@ namespace PacketsPlease.Core
             lock (this)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(file));
-                // сначала рядом, потом замена: выключение компьютера не оставит половину файла
+                // write next to it first, then swap: a power cut will not leave half a file
                 File.WriteAllText(file + ".new", new JavaScriptSerializer().Serialize(this), new UTF8Encoding(false));
                 if (File.Exists(file)) File.Replace(file + ".new", file, null);
                 else File.Move(file + ".new", file);

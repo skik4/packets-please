@@ -14,12 +14,12 @@ namespace PacketsPlease
         const string Key = @"Global\PacketsPlease";
         const string FolderArg = "--folder=", FailedArg = "--failed=";
 
-        /// <summary>Копия, запущенная из своей папки, не мешает установленной: у неё свои замок и сигналы.</summary>
+        /// <summary>A copy started from its own folder does not get in the way of the installed one: it has its own lock and signals.</summary>
         internal static string KeyOf(Installer installer) => installer.OwnsSystem ? Key : Key + "." + StableHash(installer.Home.ToLowerInvariant()).ToString("x8");
 
         static uint StableHash(string text) => text.Aggregate(2166136261u, (hash, c) => unchecked((hash ^ c) * 16777619));
 
-        /// <summary>Ключ, с которым другая копия будет работать в той же папке.</summary>
+        /// <summary>The argument with which another copy will work in the same folder.</summary>
         internal static string FolderOf(Installer installer) => installer.OwnsSystem ? "" : " " + FolderArg + "\"" + installer.Home + "\"";
 
         [STAThread]
@@ -29,10 +29,10 @@ namespace PacketsPlease
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => Log.Write("Ошибка окна: " + e.Exception);
-            // без окна Windows об ошибке: пока оно висит, прежняя версия не может вернуться на место
+            // no Windows error dialog: while it is on the screen, the previous version cannot return to its place
             AppDomain.CurrentDomain.UnhandledException += (s, e) => { Log.Write("Ошибка: " + e.ExceptionObject); Environment.Exit(1); };
 
-            // --folder: работать прямо из указанной папки, ничего не меняя в системе; нужно для проверок
+            // --folder: work right from the given folder and change nothing in the system; needed for tests
             var folder = args.FirstOrDefault(a => a.StartsWith(FolderArg, StringComparison.Ordinal))?.Substring(FolderArg.Length);
             var installer = folder == null ? Installer.Default : new Installer(Path.GetFullPath(folder));
             var update = args.Contains("--update");
@@ -63,7 +63,7 @@ namespace PacketsPlease
                 if (!Take(only, 0))
                 {
                     if (installer.HasSameFile) { show.Set(); return 0; }
-                    // работает другая версия: она закрывается и уступает место
+                    // another version is running: it closes and makes room
                     exit.Set();
                     if (!Take(only, 20000)) return 1;
                 }
@@ -82,7 +82,7 @@ namespace PacketsPlease
                 if (failed != null) app.Say("Версия " + failed + " не запустилась, вернули прежнюю.");
                 else if (args.Contains("--updated")) app.Say("Программа обновлена до " + Installer.OwnVersion + ".");
 
-                // окно создано и сообщения пошли: значит, программа запустилась
+                // the window is created and messages are flowing, so the program has started
                 EventHandler first = null;
                 first = (s, e) => { Application.Idle -= first; alive.Set(); };
                 Application.Idle += first;
@@ -90,7 +90,7 @@ namespace PacketsPlease
             }
         }
 
-        /// <summary>Ставит эту копию на место. Если прежняя версия была, а новая не запустилась, возвращает прежнюю.</summary>
+        /// <summary>Puts this copy in place. If there was a previous version and the new one did not start, brings the previous one back.</summary>
         static int Settle(Installer installer, string tray, bool update, Mutex only, EventWaitHandle alive)
         {
             var had = File.Exists(installer.Exe);
@@ -125,11 +125,11 @@ namespace PacketsPlease
         static bool Take(Mutex only, int wait)
         {
             try { return only.WaitOne(wait); }
-            // прежняя программа упала и не освободила замок: он достался нам
+            // the previous program crashed without releasing the lock: it is ours now
             catch (AbandonedMutexException) { return true; }
         }
 
-        // «Удалить» в параметрах Windows
+        // "Uninstall" in Windows Settings
         static int Uninstall(Installer installer, Mutex only, EventWaitHandle exit)
         {
             if (MessageBox.Show("Удалить " + Installer.Title + " вместе с ядром, настройками и автозапуском?", Installer.Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 1;

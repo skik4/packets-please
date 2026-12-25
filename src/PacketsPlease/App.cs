@@ -13,7 +13,7 @@ using PacketsPlease.UI;
 
 namespace PacketsPlease
 {
-    /// <summary>Программа целиком: значок в трее, окно и дела по расписанию.</summary>
+    /// <summary>The whole program: tray icon, window and scheduled work.</summary>
     sealed class App : ApplicationContext, IShell
     {
         static readonly TimeSpan HealthEvery = TimeSpan.FromMinutes(10), UpdateEvery = TimeSpan.FromHours(3), FirstUpdate = TimeSpan.FromMinutes(1);
@@ -28,7 +28,7 @@ namespace PacketsPlease
         Mode? iconMode;
         bool leaving;
 
-        // проверки подставляют сюда своё
+        // tests put their own version here
         internal Func<Conflicts.Found> Others;
         internal MainWindow Window => window;
         internal ContextMenuStrip Menu { get { FillMenu(); return tray.ContextMenuStrip; } }
@@ -49,7 +49,7 @@ namespace PacketsPlease
             Control.Launch = LaunchAsync;
             Others = others ?? (() => Conflicts.Look((this.engine as Engine)?.ProcessId));
             window = new MainWindow(this);
-            _ = window.Handle; // без показа окна: через него события приходят в главный поток
+            _ = window.Handle; // without showing the window: it brings events to the main thread
 
             Control.Changed += () => { var now = Control.State; Post(() => Apply(now)); };
             Control.PaperLaid += (s, n, total) => Post(() => window.PaperLaid(s.Name, n, total));
@@ -72,7 +72,7 @@ namespace PacketsPlease
             update.Interval = (int)FirstUpdate.TotalMilliseconds;
             update.Tick += (s, e) => { update.Interval = (int)UpdateEvery.TotalMilliseconds; if (Control.State.Download == null) AppUpdater.Clean(temp); _ = Control.LookForUpdate(); };
             update.Start();
-            // сеть после переключения успокаивается не сразу
+            // the network takes a moment to settle after a switch
             later.Interval = 5000;
             later.Tick += (s, e) => { later.Stop(); Control.CheckHealth(); };
             NetworkChange.NetworkAddressChanged += OnNetwork;
@@ -102,7 +102,7 @@ namespace PacketsPlease
             });
         }
 
-        // ---------- окно ----------
+        // ---------- window ----------
 
         void ShowWindow()
         {
@@ -144,7 +144,7 @@ namespace PacketsPlease
 
         void Notice(Notice kind, string text)
         {
-            // стратегии ломаются у всех сразу, и лечит это обычно новый выпуск
+            // strategies break for everyone at once, and a new release is what usually fixes it
             if (kind == Core.Notice.Broke || kind == Core.Notice.Fixed || kind == Core.Notice.NothingFound) _ = Control.LookForUpdate();
             if (kind == Core.Notice.CoreFailed && Control.Core == null)
             {
@@ -165,10 +165,10 @@ namespace PacketsPlease
             else if (!Core.Screen.Busy) tray.ShowBalloonTip(8000, Installer.Title, text, ToolTipIcon.None);
         }
 
-        /// <summary>Сообщить в окне или у часов, когда окно спрятано.</summary>
+        /// <summary>Tell the user in the window, or by the clock when the window is hidden.</summary>
         public void Say(string text) => Post(() => Notice(Core.Notice.Updated, text));
 
-        /// <summary>Запускает скачанную версию: она попросит нас закрыться и встанет на наше место.</summary>
+        /// <summary>Starts the downloaded version: it will ask us to close and take our place.</summary>
         async Task LaunchAsync(string file, CancellationToken cancel)
         {
             using (var next = Process.Start(new ProcessStartInfo(file, "--update" + (window.Visible ? "" : " --tray") + Program.FolderOf(installer)) { UseShellExecute = false }))
@@ -181,7 +181,7 @@ namespace PacketsPlease
                 if (dialog.ShowDialog(window) == DialogResult.OK) Control.InstallCoreFrom(dialog.FileName);
         }
 
-        // проводник откроет адрес и файл с обычными правами, а не с нашими
+        // Explorer opens the address or file with normal rights, not with ours
         static void Visit(string what) => Process.Start(new ProcessStartInfo("explorer.exe", "\"" + what + "\"") { UseShellExecute = false })?.Dispose();
 
         public void OpenLog()
@@ -189,7 +189,7 @@ namespace PacketsPlease
             if (Log.File != null && File.Exists(Log.File)) Visit(Log.File);
         }
 
-        // ---------- включение ----------
+        // ---------- turning on ----------
 
         public void TurnOn() => TurnOn(true);
 
@@ -224,7 +224,7 @@ namespace PacketsPlease
 
         static string Shorten(string path) => path.Length <= 60 ? path : path.Substring(0, 3) + "…" + path.Substring(path.Length - 54);
 
-        // ---------- автозапуск и удаление ----------
+        // ---------- autostart and removal ----------
 
         public async void SetAutostart(bool on)
         {
@@ -256,7 +256,7 @@ namespace PacketsPlease
             }
         });
 
-        // ---------- трей ----------
+        // ---------- tray ----------
 
         void FillMenu()
         {
@@ -286,7 +286,7 @@ namespace PacketsPlease
             Menus.Measure(menu, scale, 254);
         }
 
-        // ---------- выход ----------
+        // ---------- exit ----------
 
         public async void Leave()
         {

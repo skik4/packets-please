@@ -7,14 +7,14 @@ using System.Runtime.InteropServices;
 namespace PacketsPlease.Core
 {
     /// <summary>
-    /// Узнаёт сеть, чтобы дома и на работе помнились разные стратегии.
-    /// Учитываются только сети, через которые есть интернет.
+    /// Recognises the network, so that home and work remember different strategies.
+    /// Only networks with internet access count.
     /// </summary>
     static class NetworkId
     {
         public const string Unknown = "default";
 
-        /// <summary>Номера активных сетей, null без сети. Незнание сети не должно мешать включению обхода.</summary>
+        /// <summary>Ids of the active networks, null when there is none. Not knowing the network must not prevent turning on.</summary>
         public static string Current()
         {
             try
@@ -32,7 +32,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        // номер сети Windows отдаёт только через объявленный интерфейс, поэтому порядок методов здесь важен
+        // Windows gives the network id only through a declared interface, so the order of the methods matters here
         [ComImport, Guid("DCB00000-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
         interface INetworkListManager
         {

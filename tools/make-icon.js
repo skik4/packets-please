@@ -1,4 +1,4 @@
-// Рисует Assets/app.ico из тех же контуров, что и значок в трее: node tools/make-icon.js
+// Draws Assets/app.ico from the same outlines as the tray icon: node tools/make-icon.js
 const fs = require('fs'), zlib = require('zlib'), path = require('path');
 const c = { color: '#5C8A34', light: '#A5CB74', dark: '#36531E', pad: '#8FA872' };
 const big = [
@@ -26,7 +26,7 @@ function rasterize(shapes, grid) {
   }
   return px;
 }
-// целые кратности повторяют точки, остальные размеры усредняют
+// whole multiples repeat the dots, other sizes average them
 function scale(src, from, to) {
   const out = new Uint8Array(to * to * 4), n = 16;
   for (let y = 0; y < to; y++) for (let x = 0; x < to; x++) {

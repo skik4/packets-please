@@ -13,9 +13,9 @@ namespace PacketsPlease.Scene
     sealed class Sheet { public int N, Total = 24; public string Name = "", Ink = ""; public double X; public bool? Fits; }
 
     /// <summary>
-    /// Живая сцена: очередь на улице, посетитель у окна, документы на столе и два штампа.
-    /// Сценарий решает, что начать, такт доводит движения до цели. Сцена не гадает по таймеру:
-    /// страницы листаются, пока идёт настоящая проверка, а бумаги на стол кладёт настоящий подбор.
+    /// The living scene: a queue in the street, a visitor at the window, documents on the desk and two stamps.
+    /// A script decides what to start, a tick moves everything towards its goal. The scene does not guess by a timer:
+    /// pages turn while a real check is running, and the papers are put on the desk by a real search.
     /// </summary>
     sealed class Stage
     {
@@ -23,7 +23,7 @@ namespace PacketsPlease.Scene
         const double Mid = 60, Left = -52, Right = 172, Far = -190, Gap = 7, Step = 0.5;
         static readonly string[] Thanks = { "Спасибо.", "Вот и славно.", "Бывайте.", "Благодарю вас.", "Спасибо!", "Премного обязан.", "Хорошей смены.", "Всего доброго." };
 
-        /// <summary>Чего ждать сценарию: сколько-то тактов или события.</summary>
+        /// <summary>What the script should wait for: a number of ticks or an event.</summary>
         struct Wait
         {
             public int Ticks;
@@ -32,7 +32,7 @@ namespace PacketsPlease.Scene
             public static Wait Until(Func<bool> done) => new Wait { For = done };
         }
 
-        // что видно на экране
+        // what is visible on the screen
         public Mode View { get; private set; }
         public Mode Target { get; private set; }
         public List<Waiting> Line;
@@ -54,17 +54,17 @@ namespace PacketsPlease.Scene
         Wait wait;
         Sheet laid;
 
-        /// <summary>Анимации отключены в Windows: показываем только итоговые позы.</summary>
+        /// <summary>Animations are turned off in Windows: show only the final poses.</summary>
         public bool Calm;
-        /// <summary>В окно давно не смотрят: смена отдыхает, пока его не тронут.</summary>
+        /// <summary>Nobody has looked at the window for a long time: the shift rests until it is touched.</summary>
         public bool Resting;
         public bool Moving { get; private set; }
 
         public Stage() => Jump(Mode.Off);
 
-        // ---------- команды от программы ----------
+        // ---------- commands from the program ----------
 
-        /// <summary>Готовая поза без движения: при запуске и когда окно снова открыли.</summary>
+        /// <summary>A ready pose without movement: at start and when the window is opened again.</summary>
         public void Jump(Mode mode)
         {
             bool on = mode == Mode.On, off = mode == Mode.Off, search = mode == Mode.Searching, problem = mode == Mode.Problem;
@@ -95,7 +95,7 @@ namespace PacketsPlease.Scene
             Moving = script != null;
         }
 
-        /// <summary>Новое состояние обхода. Проверку и подбор сцена доигрывает сама, остальное начинает сразу.</summary>
+        /// <summary>A new state of the bypass. The scene plays a check or a search to the end by itself and starts the rest at once.</summary>
         public void Set(Mode mode)
         {
             if (mode == Target) return;
@@ -107,14 +107,14 @@ namespace PacketsPlease.Scene
             else if (script == null || mode == Mode.Checking || before != Mode.Checking && before != Mode.Searching) Play(Work());
         }
 
-        /// <summary>Подбор взял следующую стратегию.</summary>
+        /// <summary>The search took the next strategy.</summary>
         public void Lay(string name, int number, int total)
         {
             laid = new Sheet { N = number - 1, Total = total, Name = name.ToUpperInvariant(), X = Calm ? 0 : Far };
             if (Calm && Target == Mode.Searching) Sheet = laid;
         }
 
-        /// <summary>Начался новый подбор: бумага от прошлого больше не нужна.</summary>
+        /// <summary>A new search has started: the paper from the last one is no longer needed.</summary>
         public void Forget() => laid = null;
 
         public void Judge(bool fits)
@@ -133,7 +133,7 @@ namespace PacketsPlease.Scene
             Moving = true;
         }
 
-        // ---------- такт ----------
+        // ---------- tick ----------
 
         static void Press(ref double at, ref double speed, double to)
         {
@@ -161,7 +161,7 @@ namespace PacketsPlease.Scene
             return Math.Abs(d) <= min ? to : at + Math.Sign(d) * Math.Max(min, Math.Abs(d) * k);
         }
 
-        /// <summary>Один такт, 50 мс.</summary>
+        /// <summary>One tick, 50 ms.</summary>
         public void Tick()
         {
             if (!Moving) return;
@@ -178,7 +178,7 @@ namespace PacketsPlease.Scene
             Press(ref Green, ref greenSpeed, greenTo);
             Press(ref Red, ref redSpeed, redTo);
             Near(ref Shutter, shutterTo, shutterTo > 0 ? 0.09 : 0.07);
-            // стрела не опускается на того, кто под ней идёт
+            // the arm does not come down on someone walking under it
             if (armTo > Arm || !Outs.Any(q => { var x = Art.RoadAt(q.D, Art.Goal(q.I)).x; return x > 170 && x < 192; })) Near(ref Arm, armTo, 0.05);
             Away = Slide(Away, awayTo, 0.2, 4);
             if (Sheet != null) Sheet.X = Slide(Sheet.X, 0, 0.22, 3);
@@ -222,7 +222,7 @@ namespace PacketsPlease.Scene
             }
         }
 
-        // каждый трогается, когда передний отошёл
+        // each one starts moving when the one in front has stepped away
         void MoveQueue()
         {
             for (var j = 0; j < Line.Count; j++)
@@ -251,7 +251,7 @@ namespace PacketsPlease.Scene
             look = Eyes == "shut" ? 3 : Eyes != "" ? 16 : 30 + (int)(seed % 50);
         }
 
-        // ---------- сценарии ----------
+        // ---------- scripts ----------
 
         IEnumerable<Wait> Work()
         {
@@ -289,7 +289,7 @@ namespace PacketsPlease.Scene
             yield return gap + 3;
         }
 
-        // у окна кто-то стоит, и на столе лежит именно его паспорт
+        // someone stands at the window, and it is their passport on the desk
         IEnumerable<Wait> MeetVisitor()
         {
             if (Guest == null)
@@ -324,7 +324,7 @@ namespace PacketsPlease.Scene
             Away = awayTo = 0;
         }
 
-        // общее начало проверки и подбора: пункт открывается, посетитель на месте
+        // the common start of a check and a search: the post opens, the visitor is in place
         IEnumerable<Wait> Open(Mode view)
         {
             View = view;
@@ -372,7 +372,7 @@ namespace PacketsPlease.Scene
                 yield return Wait.Until(() => sheet.Fits != null || laid != sheet || Target != Mode.Searching);
                 if (sheet.Fits == true)
                 {
-                    // бумага лежит на столе, пока программа не решит, что делать дальше
+                    // the paper stays on the desk until the program decides what to do next
                     Say = "Эта подходит.";
                     yield return Wait.Until(() => laid != sheet || Target != Mode.Searching);
                     if (Target != Mode.Searching) yield break;
@@ -412,7 +412,7 @@ namespace PacketsPlease.Scene
             yield return Wait.Until(() => Green == 0);
         }
 
-        // перед штампом: штора поднята, рычаги отпущены, на столе только паспорт того, кто у окна
+        // before the stamp: the shutter is up, the levers are released, only the passport of whoever is at the window is on the desk
         IEnumerable<Wait> Ready()
         {
             shutterTo = redTo = greenTo = 0;
@@ -423,7 +423,7 @@ namespace PacketsPlease.Scene
             foreach (var w in TurnTo(Art.Visa)) yield return w;
         }
 
-        // проверка прошла: виза, штамп, шлагбаум вверх
+        // the check passed: visa, stamp, barrier up
         IEnumerable<Wait> Accept()
         {
             if (Sheet != null && Sheet.Ink == "")
@@ -437,7 +437,7 @@ namespace PacketsPlease.Scene
             foreach (var w in Stamp("ПРОПУЩЕНО", Mode.On)) yield return w;
         }
 
-        // открылось не всё: отказ в визе, шлагбаум опущен
+        // not everything opened: visa refused, barrier down
         IEnumerable<Wait> Refuse()
         {
             foreach (var w in Ready()) yield return w;
@@ -458,7 +458,7 @@ namespace PacketsPlease.Scene
             Refusing = false;
         }
 
-        // смена: один прошёл, зовём следующего
+        // the shift: one has passed, call the next
         IEnumerable<Wait> NextVisitor()
         {
             yield return 56;
@@ -521,7 +521,7 @@ namespace PacketsPlease.Scene
             foreach (var w in MeetVisitor()) yield return w;
         }
 
-        // ---------- как выглядит посетитель ----------
+        // ---------- what a visitor looks like ----------
 
         public string Mood => View == Mode.Problem || Sheet != null && Sheet.Ink == "ОТКАЗ" ? "bad" : View == Mode.On && Pass != null && Pass.Ink != "" ? "good" : "flat";
     }

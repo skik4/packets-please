@@ -28,7 +28,7 @@ namespace PacketsPlease.Tests
 
         static int visits;
 
-        /// <summary>Поднимает сервер на своём компьютере, ведёт себя как сайт или как блокировка.</summary>
+        /// <summary>Runs a server on this computer that behaves like a site or like blocking.</summary>
         static async Task<Reach> Against(Func<TcpClient, Task> behave, int bytes = 0, bool trust = true, int limit = 1500)
         {
             Interlocked.Exchange(ref visits, 0);
@@ -68,27 +68,27 @@ namespace PacketsPlease.Tests
             }
         };
 
-        [Test("обычная страница: открыто")]
+        [Test("an ordinary page: open")]
         public static async Task Open() => Check.Same(Reach.Open, await Against(Site("200 OK", 200000), 96 * 1024));
 
-        [Test("короткое перенаправление и 404: открыто")]
+        [Test("a short redirect and 404: open")]
         public static async Task Short()
         {
             Check.Same(Reach.Open, await Against(Site("301 Moved Permanently", 10), 96 * 1024));
             Check.Same(Reach.Open, await Against(Site("404 Not Found", 10)));
         }
 
-        [Test("замерло после 16 КБ: заметно только при скачивании")]
+        [Test("stalled after 16 KB: noticed only when downloading")]
         public static async Task Freeze()
         {
             Check.Same(Reach.Stalled, await Against(Site("200 OK", 16000, true), 96 * 1024));
             Check.Same(Reach.Open, await Against(Site("200 OK", 16000, true)));
         }
 
-        [Test("страница оборвана посередине: не открыто")]
+        [Test("the page is cut off in the middle: not open")]
         public static async Task Cut() => Check.Same(Reach.Stalled, await Against(Site("200 OK", 20000), 96 * 1024));
 
-        [Test("обрыв и молчание во время TLS: блокировка")]
+        [Test("a reset and silence during TLS: blocking")]
         public static async Task Tls()
         {
             Check.Same(Reach.Broken, await Against(async c => { await c.GetStream().ReadAsync(new byte[4096], 0, 4096); c.Client.LingerState = new LingerOption(true, 0); }));
@@ -101,26 +101,26 @@ namespace PacketsPlease.Tests
             client.Client.LingerState = new LingerOption(true, 0);
         }
 
-        [Test("первое соединение сброшено, повтор прошёл: открыто; сбрасывают всегда: блокировка после двух попыток")]
+        [Test("the first connection is reset, the retry succeeds: open; always reset: blocking after two attempts")]
         public static async Task Again()
         {
             Check.Same(Reach.Open, await Against(c => visits == 1 ? Reset(c) : Site("200 OK", 200000)(c), 96 * 1024));
-            Check.Same(2, visits, "попыток");
+            Check.Same(2, visits, "attempts");
             Check.Same(Reach.Broken, await Against(Reset));
-            Check.Same(2, visits, "попыток");
+            Check.Same(2, visits, "attempts");
         }
 
-        [Test("заглушка провайдера вместо TLS: блокировка")]
+        [Test("a provider's stub page instead of TLS: blocking")]
         public static async Task Stub() => Check.Same(Reach.Broken, await Against(async c =>
         {
             var page = Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: http://warning.example\r\n\r\n");
             await c.GetStream().WriteAsync(page, 0, page.Length);
         }));
 
-        [Test("чужой сертификат: не открыто")]
+        [Test("a foreign certificate: not open")]
         public static async Task Fake() => Check.Same(Reach.Broken, await Against(Site("200 OK", 10), trust: false));
 
-        [Test("никто не слушает и нет адреса")]
+        [Test("nobody listens and there is no address")]
         public static async Task Nobody()
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -131,7 +131,7 @@ namespace PacketsPlease.Tests
             Check.Same(Reach.NoAddress, await Probe.TargetAsync(new Target("no-such-host.invalid"), 0, TimeSpan.FromSeconds(3), CancellationToken.None));
         }
 
-        [Test("отмена срабатывает сразу")]
+        [Test("cancelling works at once")]
         public static async Task Cancel()
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
@@ -140,20 +140,20 @@ namespace PacketsPlease.Tests
             {
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 await Check.Throws<OperationCanceledException>(() => Probe.TargetAsync(new Target("x"), 0, TimeSpan.FromSeconds(20), cancel.Token, IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port));
-                Check.That(watch.ElapsedMilliseconds < 2000, "ждали " + watch.ElapsedMilliseconds);
+                Check.That(watch.ElapsedMilliseconds < 2000, "waited " + watch.ElapsedMilliseconds);
             }
             listener.Stop();
         }
 
-        [Test("сайт открыт, только если открыты все его адреса")]
+        [Test("a site is open only if all its addresses are open")]
         public static void Worst()
         {
             Check.Same(Reach.Stalled, new[] { Reach.Open, Reach.Stalled, Reach.NoAddress }.Max());
-            Check.That(new SiteReport { YouTube = Reach.Open, Addresses = 3 }.Score > new SiteReport { Addresses = 5 }.Score, "целый сайт важнее отдельных адресов");
+            Check.That(new SiteReport { YouTube = Reach.Open, Addresses = 3 }.Score > new SiteReport { Addresses = 5 }.Score, "a whole site matters more than separate addresses");
         }
     }
 
-    /// <summary>Поддельный GitHub.</summary>
+    /// <summary>A fake GitHub.</summary>
     sealed class FakeGitHub : IDisposable
     {
         readonly HttpListener listener = new HttpListener();
@@ -204,17 +204,17 @@ namespace PacketsPlease.Tests
 
     static class UpdaterTests
     {
-        [Test("номера версий сравниваются как числа, пробные выпуски не предлагаются")]
+        [Test("version numbers are compared as numbers, test releases are not offered")]
         public static void Versions()
         {
             Check.That(Updater.IsNewer("2.0.10", "2.0.9"), "2.0.10 > 2.0.9");
             Check.That(Updater.IsNewer("v2.1", "2.0.9"), "v2.1 > 2.0.9");
-            Check.That(!Updater.IsNewer("2.0.0", "2.0.0"), "та же версия");
-            Check.That(!Updater.IsNewer("1.10.4", null), "старая линейка");
+            Check.That(!Updater.IsNewer("2.0.0", "2.0.0"), "the same version");
+            Check.That(!Updater.IsNewer("1.10.4", null), "the old line");
             Check.That(!Updater.IsNewer("2.1.0-rc3", "2.0.0") && !Updater.IsNewer("2.1.0rc", "2.0.0"), "rc");
         }
 
-        [Test("выпуск скачивается, проверяется и встаёт в свою папку, настройки переезжают")]
+        [Test("a release is downloaded, checked and put in its own folder, settings move over")]
         public static async Task Install()
         {
             var root = Temp.Folder();
@@ -233,7 +233,7 @@ namespace PacketsPlease.Tests
                 Check.Same(GameFilter.Udp, core.Game);
                 Check.Same("ws-fake", core.YoutubeMode);
                 Check.List(Directory.GetDirectories(Path.Combine(root, "core")).Select(Path.GetFileName), "2.0.0", "2.0.1");
-                Check.Same(0, Directory.GetFiles(Path.Combine(root, "temp")).Length, "временных файлов");
+                Check.Same(0, Directory.GetFiles(Path.Combine(root, "temp")).Length, "temporary files");
                 updater.Clean("2.0.1", null);
                 Check.List(Directory.GetDirectories(Path.Combine(root, "core")).Select(Path.GetFileName), "2.0.1");
             }
@@ -248,26 +248,26 @@ namespace PacketsPlease.Tests
                 var updater = hub.Updater(root);
                 var error = await Check.Throws<CoreException>(async () => await updater.InstallAsync(await updater.LatestAsync(CancellationToken.None), null, null, CancellationToken.None));
                 Check.That(error.Message.Contains(why), error.Message);
-                Check.That(!Directory.Exists(Path.Combine(root, "core")) || Directory.GetDirectories(Path.Combine(root, "core")).Length == 0, "остался мусор");
+                Check.That(!Directory.Exists(Path.Combine(root, "core")) || Directory.GetDirectories(Path.Combine(root, "core")).Length == 0, "junk is left behind");
             }
         }
 
-        [Test("подменённый архив не ставится")] public static Task Digest() => Refused(h => h.Digest = new string('0', 64), "сумма");
-        [Test("оборванная загрузка не ставится")] public static Task Cut() => Refused(h => h.Cut = true, "оборвалась");
-        [Test("чужой размер не ставится")] public static Task Size() => Refused(h => h.Size = 10, "не полностью");
-        [Test("GitHub не отвечает")] public static Task Down() => Refused(h => h.Down = true, "не отвечает");
-        [Test("в выпуске нет архива")] public static Task NoZip() => Refused(h => h.Name = "a.rar", "нет файла .zip");
-        [Test("версия в архиве не та")] public static Task Other() => Refused(h => h.Tag = "2.0.5", "другая версия");
-        [Test("архив не от этой сборки")] public static Task Alien() => Refused(h => { }, "нет файла", FakeCore.Zip("2.0.1", true, f => File.Delete(Path.Combine(f, @"bin\winws2.exe"))));
-        [Test("битый zip")]
+        [Test("a replaced archive is not installed")] public static Task Digest() => Refused(h => h.Digest = new string('0', 64), "сумма");
+        [Test("a broken off download is not installed")] public static Task Cut() => Refused(h => h.Cut = true, "оборвалась");
+        [Test("a wrong size is not installed")] public static Task Size() => Refused(h => h.Size = 10, "не полностью");
+        [Test("GitHub does not answer")] public static Task Down() => Refused(h => h.Down = true, "не отвечает");
+        [Test("the release has no archive")] public static Task NoZip() => Refused(h => h.Name = "a.rar", "нет файла .zip");
+        [Test("the archive has another version")] public static Task Other() => Refused(h => h.Tag = "2.0.5", "другая версия");
+        [Test("an archive of another build")] public static Task Alien() => Refused(h => { }, "нет файла", FakeCore.Zip("2.0.1", true, f => File.Delete(Path.Combine(f, @"bin\winws2.exe"))));
+        [Test("a broken zip")]
         public static Task NotZip()
         {
             var file = Path.Combine(Temp.Folder(), "a.zip");
-            File.WriteAllText(file, "это не архив");
+            File.WriteAllText(file, "this is not an archive");
             return Refused(h => { }, "повреждён", file);
         }
 
-        [Test("архив, который пишет мимо папки, отклоняется")]
+        [Test("an archive that writes outside the folder is rejected")]
         public static async Task Slip()
         {
             var root = Temp.Folder();
@@ -275,16 +275,16 @@ namespace PacketsPlease.Tests
             using (var zip = ZipFile.Open(file, ZipArchiveMode.Create))
             using (var writer = new StreamWriter(zip.CreateEntry("../../evil.txt").Open())) writer.Write("x");
             await Check.Throws<CoreException>(() => Task.Run(() => new Updater(Path.Combine(root, "in", "core"), root).InstallArchive(file, null)));
-            Check.That(!Directory.GetFiles(root, "evil.txt", SearchOption.AllDirectories).Any(), "файл записан");
+            Check.That(!Directory.GetFiles(root, "evil.txt", SearchOption.AllDirectories).Any(), "the file was written");
         }
 
-        [Test("пробный выпуск пропускается")]
+        [Test("a test release is skipped")]
         public static async Task Pre()
         {
             using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")) { Prerelease = true }) Check.Same(null, await hub.Updater(Temp.Folder()).LatestAsync(CancellationToken.None));
         }
 
-        [Test("скачанный вручную архив ставится, старая сборка 1.x нет")]
+        [Test("a manually downloaded archive is installed, an old 1.x build is not")]
         public static async Task Manual()
         {
             var updater = new Updater(Path.Combine(Temp.Folder(), "core"), Temp.Folder());

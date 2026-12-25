@@ -3,7 +3,7 @@ using System.Drawing;
 
 namespace PacketsPlease.UI
 {
-    /// <summary>Краски окна, общие для листов, кнопок и меню.</summary>
+    /// <summary>Window colours shared by the sheets, buttons and menus.</summary>
     static class Inks
     {
         static readonly Dictionary<int, SolidBrush> Brushes = new Dictionary<int, SolidBrush>();

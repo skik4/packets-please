@@ -7,8 +7,8 @@ using System.Text.RegularExpressions;
 namespace PacketsPlease.Core
 {
     /// <summary>
-    /// Стратегия Flowseal, прочитанная как текст. Сам bat-файл не запускается:
-    /// из него берутся параметры winws2.exe и список загрузчиков service.bat, которые задают переменные.
+    /// A Flowseal strategy read as text. The bat file itself is never run:
+    /// it only provides the winws2.exe arguments and the list of service.bat loaders that set the variables.
     /// </summary>
     sealed class BatchFile
     {
@@ -67,7 +67,7 @@ namespace PacketsPlease.Core
                     break;
                 }
 
-                // команда тянется, пока строка кончается на ^
+                // the command goes on while lines end with ^
                 finished = !line.EndsWith("^", StringComparison.Ordinal);
                 if (!finished) line = line.Substring(0, line.Length - 1).Trim();
                 if (line.Length > 0) command.Append(command.Length > 0 ? " " : "").Append(line);
@@ -78,7 +78,7 @@ namespace PacketsPlease.Core
             return new BatchFile(command.ToString(), own, loaders, Regex.IsMatch(text, @"^\s*(::|rem\b).*NOT\s+RECOMMENDED", RegexOptions.IgnoreCase | RegexOptions.Multiline));
         }
 
-        /// <summary>Переменные, которых нет в самом файле: их должен задать service.bat.</summary>
+        /// <summary>Variables that the file itself does not set: service.bat has to provide them.</summary>
         public IEnumerable<string> Needs
         {
             get
@@ -89,7 +89,7 @@ namespace PacketsPlease.Core
             }
         }
 
-        /// <summary>Готовые параметры для winws2.exe. Незаданная переменная, как и в cmd, превращается в пустоту.</summary>
+        /// <summary>Ready arguments for winws2.exe. As in cmd, an unset variable becomes an empty string.</summary>
         public string Arguments(IReadOnlyDictionary<string, string> variables)
         {
             var all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -101,7 +101,7 @@ namespace PacketsPlease.Core
         static string Substitute(string text, Dictionary<string, string> values) =>
             Variable.Replace(text, m => values.TryGetValue(m.Groups[1].Value, out var value) ? value : "");
 
-        // ^ вне кавычек экранирует следующий знак, %% означает один процент
+        // outside quotes ^ escapes the next character, %% means one percent sign
         static string Unescape(string text)
         {
             var result = new StringBuilder(text.Length);

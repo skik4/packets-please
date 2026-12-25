@@ -14,35 +14,35 @@ using PacketsPlease.Core;
 
 namespace PacketsPlease.Tests
 {
-    /// <summary>Настоящий выпуск с GitHub и настоящие сайты. Прав администратора не нужно, систему не меняет.</summary>
+    /// <summary>A real release from GitHub and real sites. Needs no administrator rights and does not change the system.</summary>
     [Real]
     static class RealCoreTests
     {
         static CoreFolder core;
 
-        /// <summary>Свежее ядро, скачанное этой же программой. Одно на весь прогон.</summary>
+        /// <summary>A fresh core downloaded by this very program. One for the whole run.</summary>
         public static async Task<CoreFolder> CoreAsync()
         {
             if (core != null) return core;
             var root = Temp.Folder("real");
             var updater = new Updater(Path.Combine(root, "core"), root);
             var release = await updater.LatestAsync(CancellationToken.None).ConfigureAwait(false);
-            Check.That(release != null, "на GitHub нет готового выпуска");
-            Suite.Line("         выпуск " + release.Version + ", " + release.Size + " байт, сумма " + (release.Sha256 == null ? "не указана" : release.Sha256.Substring(0, 12) + "…"));
+            Check.That(release != null, "there is no finished release on GitHub");
+            Suite.Line("         release " + release.Version + ", " + release.Size + " bytes, checksum " + (release.Sha256 == null ? "not given" : release.Sha256.Substring(0, 12) + "…"));
             double last = 0;
             core = await updater.InstallAsync(release, null, new Progress<double>(p => last = p), CancellationToken.None).ConfigureAwait(false);
-            Check.Same(release.Version, core.Version, "версия ядра");
+            Check.Same(release.Version, core.Version, "core version");
             return core;
         }
 
-        [Test("скачиваем последний выпуск Flowseal с GitHub, сверяем сумму, распаковываем")]
+        [Test("download the latest Flowseal release from GitHub, check the sum, unpack")]
         public static async Task Download() => (await CoreAsync().ConfigureAwait(false)).Validate();
 
-        [Test("все стратегии выпуска читаются, все упомянутые файлы на месте")]
+        [Test("all strategies of the release are readable, all mentioned files are there")]
         public static async Task Strategies()
         {
             var folder = await CoreAsync().ConfigureAwait(false);
-            Check.That(folder.Strategies.Count >= 20, "стратегий " + folder.Strategies.Count);
+            Check.That(folder.Strategies.Count >= 20, "strategies " + folder.Strategies.Count);
             var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var strategy in folder.Strategies)
             {
@@ -52,22 +52,22 @@ namespace PacketsPlease.Tests
                     files.Add(Path.GetFullPath(Path.Combine(folder.Bin, m.Groups[1].Value)));
             }
             var missing = files.Where(f => !File.Exists(f)).ToArray();
-            Check.That(missing.Length == 0, "нет файлов: " + string.Join(", ", missing));
-            Suite.Line("         стратегий " + folder.Strategies.Count + ", упомянутых файлов " + files.Count + ", режимы YouTube: " + string.Join(", ", folder.YoutubeModes));
+            Check.That(missing.Length == 0, "missing files: " + string.Join(", ", missing));
+            Suite.Line("         strategies " + folder.Strategies.Count + ", mentioned files " + files.Count + ", YouTube modes: " + string.Join(", ", folder.YoutubeModes));
         }
 
-        [Test("настоящие сайты: ответ приходит вовремя")]
+        [Test("real sites: the answer comes in time")]
         public static async Task Sites()
         {
             var probe = new Probe();
             var clock = Stopwatch.StartNew();
             var report = await probe.CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
-            Suite.Line("         без обхода: " + report + ", " + clock.ElapsedMilliseconds + " мс, интернет: " + await probe.InternetAsync(CancellationToken.None).ConfigureAwait(false));
-            Check.That(clock.Elapsed.TotalSeconds < 30, "слишком долго");
+            Suite.Line("         without a bypass: " + report + ", " + clock.ElapsedMilliseconds + " ms, internet: " + await probe.InternetAsync(CancellationToken.None).ConfigureAwait(false));
+            Check.That(clock.Elapsed.TotalSeconds < 30, "too long");
         }
     }
 
-    /// <summary>Подробный разбор: какой адрес, с какой попытки и почему не отвечает. Запускается словом only=RealTrace.</summary>
+    /// <summary>A detailed look: which address, on which attempt and why it does not answer. Runs with only=RealTrace.</summary>
     [Real, Asked]
     static class RealTrace
     {
@@ -83,11 +83,11 @@ namespace PacketsPlease.Tests
             for (var i = 1; i <= rounds; i++)
             {
                 var all = await Task.WhenAll(Probe.YouTube.Concat(Probe.Discord).Select(t => One(t, deep ? t.Bytes : 0, TimeSpan.FromSeconds(deep ? 8 : 3.5)))).ConfigureAwait(false);
-                Suite.Line("         " + name + (deep ? " полная " : " быстрая ") + i + ": " + string.Join(" ", all));
+                Suite.Line("         " + name + (deep ? " full " : " quick ") + i + ": " + string.Join(" ", all));
             }
         }
 
-        // независимый свидетель: curl из Windows, каждый раз новый процесс
+        // an independent witness: curl from Windows, a new process each time
         static async Task Curl(string name, string options = "")
         {
             foreach (var url in new[] { "https://www.youtube.com/", "https://redirector.googlevideo.com/report_mapping", "https://discord.com/" })
@@ -98,16 +98,16 @@ namespace PacketsPlease.Tests
                 }
         }
 
-        [Test("без обхода")]
+        [Test("without a bypass")]
         public static async Task Bare()
         {
             Probe.Trace = t => Suite.Line("           " + t);
-            await Rounds("без обхода", 4, false).ConfigureAwait(false);
-            await Rounds("без обхода", 2, true).ConfigureAwait(false);
-            await Curl("без обхода").ConfigureAwait(false);
+            await Rounds("without a bypass", 4, false).ConfigureAwait(false);
+            await Rounds("without a bypass", 2, true).ConfigureAwait(false);
+            await Curl("without a bypass").ConfigureAwait(false);
         }
 
-        [Test("со стратегиями")]
+        [Test("with strategies")]
         public static async Task With()
         {
             RealEngineTests.NeedAdmin();
@@ -121,35 +121,35 @@ namespace PacketsPlease.Tests
                     await Rounds(name, 2, true).ConfigureAwait(false);
                     await Curl(name).ConfigureAwait(false);
                     if (name == "general") await Curl(name, "--tls-max 1.2 ").ConfigureAwait(false);
-                    await Rounds(name + " потом", 2, false).ConfigureAwait(false);
+                    await Rounds(name + " later", 2, false).ConfigureAwait(false);
                     await engine.StopAsync().ConfigureAwait(false);
-                    await Rounds("после остановки", 1, false).ConfigureAwait(false);
+                    await Rounds("after a stop", 1, false).ConfigureAwait(false);
                 }
         }
     }
 
-    /// <summary>Настоящий winws2 с драйвером. Нужны права администратора.</summary>
+    /// <summary>The real winws2 with its driver. Needs administrator rights.</summary>
     [Real]
     static class RealEngineTests
     {
         public static void NeedAdmin()
         {
-            using (var user = WindowsIdentity.GetCurrent()) Check.That(new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator), "нужны права администратора");
+            using (var user = WindowsIdentity.GetCurrent()) Check.That(new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator), "administrator rights are needed");
         }
 
         public static int[] Winws() => Process.GetProcessesByName("winws2").Select(p => p.Id).ToArray();
 
-        [Test("каждая стратегия запускается настоящим winws2 и убирает за собой; чужой драйвер остаётся на месте")]
+        [Test("every strategy starts with the real winws2 and cleans up; a foreign driver stays in place")]
         public static async Task Launch()
         {
             NeedAdmin();
-            Check.That(Winws().Length == 0, "winws2 уже запущен кем-то другим, не мешаем");
+            Check.That(Winws().Length == 0, "someone else is already running winws2, staying out of the way");
             var driver = Conflicts.DriverPath();
             var folder = await RealCoreTests.CoreAsync().ConfigureAwait(false);
             var probe = new Probe();
             var failed = new List<string>();
             var bare = await probe.CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
-            Suite.Line("         без обхода: " + bare);
+            Suite.Line("         without a bypass: " + bare);
             using (var engine = new Engine())
                 foreach (var strategy in folder.Strategies)
                 {
@@ -158,43 +158,43 @@ namespace PacketsPlease.Tests
                         var clock = Stopwatch.StartNew();
                         await engine.StartAsync(folder, strategy, CancellationToken.None).ConfigureAwait(false);
                         var ready = clock.ElapsedMilliseconds;
-                        Check.That(engine.Running && Winws().Length == 1, "winws2 не работает");
+                        Check.That(engine.Running && Winws().Length == 1, "winws2 is not running");
                         var report = await probe.CheckAsync(false, CancellationToken.None).ConfigureAwait(false);
                         await engine.StopAsync().ConfigureAwait(false);
-                        Suite.Line("         " + strategy.Name.PadRight(20) + " готова за " + ready + " мс; " + report);
-                        Check.That(Winws().Length == 0, "winws2 остался после остановки");
-                        if (bare.All) Check.That(report.All, "сайты были открыты, а с ней нет: " + report.Failed);
+                        Suite.Line("         " + strategy.Name.PadRight(20) + " ready in " + ready + " ms; " + report);
+                        Check.That(Winws().Length == 0, "winws2 is still running after a stop");
+                        if (bare.All) Check.That(report.All, "the sites were open, and with this one they are not: " + report.Failed);
                     }
                     catch (Exception e) when (e is CoreException || e is CheckException) { failed.Add(strategy.Name + ": " + e.Message); }
                 }
             Check.That(failed.Count == 0, string.Join("; ", failed));
             if (driver != null && !Conflicts.IsInside(driver, folder.Path))
             {
-                Check.That(!await Conflicts.UnloadOwnDriverAsync(folder.Path).ConfigureAwait(false), "выгрузили чужой драйвер");
-                Check.Same(driver, Conflicts.DriverPath(), "драйвер");
-                Suite.Line("         драйвер был загружен до проверки и остался: " + driver);
+                Check.That(!await Conflicts.UnloadOwnDriverAsync(folder.Path).ConfigureAwait(false), "unloaded a foreign driver");
+                Check.Same(driver, Conflicts.DriverPath(), "driver");
+                Suite.Line("         the driver was loaded before the test and is still there: " + driver);
             }
             else
             {
                 await Conflicts.UnloadOwnDriverAsync(folder.Path).ConfigureAwait(false);
-                Check.Same<string>(null, Conflicts.DriverPath(), "наш драйвер");
+                Check.Same<string>(null, Conflicts.DriverPath(), "our driver");
             }
         }
 
-        [Test("программу убили: настоящий winws2 закрывается вместе с ней")]
+        [Test("the program was killed: the real winws2 closes with it")]
         public static async Task Killed()
         {
             NeedAdmin();
             var folder = await RealCoreTests.CoreAsync().ConfigureAwait(false);
             using (var parent = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, "hold \"" + folder.Path + "\"") { UseShellExecute = false, CreateNoWindow = true }))
             {
-                await Check.Until(() => Winws().Length == 1, "запуска winws2", 15000).ConfigureAwait(false);
+                await Check.Until(() => Winws().Length == 1, "winws2 to start", 15000).ConfigureAwait(false);
                 parent.Kill();
-                await Check.Until(() => Winws().Length == 0, "закрытия winws2").ConfigureAwait(false);
+                await Check.Until(() => Winws().Length == 0, "winws2 to close").ConfigureAwait(false);
             }
         }
 
-        [Test("подбор с настоящим winws2 и настоящими сайтами")]
+        [Test("a search with the real winws2 and real sites")]
         public static async Task Search()
         {
             NeedAdmin();
@@ -212,20 +212,20 @@ namespace PacketsPlease.Tests
                 var clock = Stopwatch.StartNew();
                 await control.TurnOn().ConfigureAwait(false);
                 var state = control.State;
-                Suite.Line("         " + state.Mode + ", " + state.Strategy + ", проверено стратегий " + papers + ", " + clock.Elapsed.TotalSeconds.ToString("0.0") + " с; " + (said ?? "без сообщений"));
-                Check.That(state.Mode == Mode.On && engine.Running || state.Mode == Mode.Problem && engine.Running || state.Mode == Mode.Off && !engine.Running, "состояние расходится с winws2");
+                Suite.Line("         " + state.Mode + ", " + state.Strategy + ", strategies checked " + papers + ", " + clock.Elapsed.TotalSeconds.ToString("0.0") + " s; " + (said ?? "no messages"));
+                Check.That(state.Mode == Mode.On && engine.Running || state.Mode == Mode.Problem && engine.Running || state.Mode == Mode.Off && !engine.Running, "the state does not match winws2");
 
-                // стратегия, выбранная руками, включается при любой сети
+                // a strategy picked by hand turns on in any network
                 await control.Pick(folder.Strategies.First(s => s.Name == "ALT11").Name).ConfigureAwait(false);
-                Suite.Line("         вручную ALT11: " + control.State.Mode + ", YouTube " + control.State.YouTube + ", Discord " + control.State.Discord);
-                Check.That(engine.Running, "ALT11 не работает");
+                Suite.Line("         ALT11 by hand: " + control.State.Mode + ", YouTube " + control.State.YouTube + ", Discord " + control.State.Discord);
+                Check.That(engine.Running, "ALT11 does not work");
                 await control.TurnOff().ConfigureAwait(false);
-                Check.That(Winws().Length == 0, "winws2 остался");
+                Check.That(Winws().Length == 0, "winws2 is still running");
             }
         }
     }
 
-    /// <summary>Сама программа от установки до удаления, нажатиями в её окне. Нужны права администратора.</summary>
+    /// <summary>The program itself from installation to removal, by clicks in its window. Needs administrator rights.</summary>
     [Real]
     static class RealAppTests
     {
@@ -262,86 +262,86 @@ namespace PacketsPlease.Tests
 
         static void Signal(string name) { using (var e = EventWaitHandle.OpenExisting(@"Global\PacketsPlease." + name)) e.Set(); }
 
-        [Test("первый запуск: программа ставит себя сама и открывает окно")]
+        [Test("first start: the program installs itself and opens the window")]
         public static async Task Install()
         {
             RealEngineTests.NeedAdmin();
-            Check.That(!Directory.Exists(Home) && !Registered() && Apps().Length == 0, "программа уже установлена, проверка её не трогает");
+            Check.That(!Directory.Exists(Home) && !Registered() && Apps().Length == 0, "the program is already installed, the test leaves it alone");
             ours = true;
-            using (var first = Process.Start(new ProcessStartInfo(Installer.Self) { UseShellExecute = false })) Check.That(first.WaitForExit(20000), "первый запуск не закончился");
-            await Check.Until(() => Window() != IntPtr.Zero, "окна", 15000).ConfigureAwait(false);
+            using (var first = Process.Start(new ProcessStartInfo(Installer.Self) { UseShellExecute = false })) Check.That(first.WaitForExit(20000), "the first start did not finish");
+            await Check.Until(() => Window() != IntPtr.Zero, "the window", 15000).ConfigureAwait(false);
             await Task.Delay(1000).ConfigureAwait(false);
-            Check.That(Window() != IntPtr.Zero, "окно появилось и пропало");
-            Check.That(File.Exists(Installer.Default.Exe) && File.Exists(Link) && Registered(), "нет файла, ярлыка или записи");
-            Check.Same(Path.GetFullPath(Installer.Default.Exe).ToLowerInvariant(), Apps().Single().MainModule.FileName.ToLowerInvariant(), "работает не установленная копия");
+            Check.That(Window() != IntPtr.Zero, "the window appeared and vanished");
+            Check.That(File.Exists(Installer.Default.Exe) && File.Exists(Link) && Registered(), "no file, shortcut or entry");
+            Check.Same(Path.GetFullPath(Installer.Default.Exe).ToLowerInvariant(), Apps().Single().MainModule.FileName.ToLowerInvariant(), "the running copy is not the installed one");
             Shot("first");
-            Check.That(WindowTests.Shots == null || File.Exists(Path.Combine(WindowTests.Shots, "real-first.png")), "окно не снялось");
+            Check.That(WindowTests.Shots == null || File.Exists(Path.Combine(WindowTests.Shots, "real-first.png")), "could not take a shot of the window");
         }
 
-        [Test("второй запуск не плодит копии, а показывает окно")]
+        [Test("a second start shows the window instead of adding a copy")]
         public static async Task Second()
         {
-            Check.That(ours && Window() != IntPtr.Zero, "установка не прошла или окна нет");
+            Check.That(ours && Window() != IntPtr.Zero, "the installation failed or there is no window");
             await Click(659, 14).ConfigureAwait(false);
-            await Check.Until(() => Window() == IntPtr.Zero, "окно спряталось").ConfigureAwait(false);
-            using (var second = Process.Start(new ProcessStartInfo(Installer.Default.Exe) { UseShellExecute = false })) Check.That(second.WaitForExit(10000), "вторая копия осталась работать");
-            await Check.Until(() => Window() != IntPtr.Zero, "показа окна").ConfigureAwait(false);
-            Check.Same(1, Apps().Length, "копий");
+            await Check.Until(() => Window() == IntPtr.Zero, "the window hid").ConfigureAwait(false);
+            using (var second = Process.Start(new ProcessStartInfo(Installer.Default.Exe) { UseShellExecute = false })) Check.That(second.WaitForExit(10000), "the second copy is still running");
+            await Check.Until(() => Window() != IntPtr.Zero, "the window to show up").ConfigureAwait(false);
+            Check.Same(1, Apps().Length, "copies");
         }
 
-        [Test("кнопка «Пропустить»: ядро скачивается с GitHub, обход включается")]
+        [Test("the 'let through' button: the core is downloaded from GitHub, the bypass turns on")]
         public static async Task Enable()
         {
-            Check.That(ours, "установка не прошла");
+            Check.That(ours, "the installation failed");
             await Click(308, 172).ConfigureAwait(false);
-            await Check.Until(() => LogText().Contains("Ядро") || RealEngineTests.Winws().Length > 0 || Directory.Exists(Path.Combine(Home, "core")), "начала загрузки", 20000).ConfigureAwait(false);
+            await Check.Until(() => LogText().Contains("Ядро") || RealEngineTests.Winws().Length > 0 || Directory.Exists(Path.Combine(Home, "core")), "the download to start", 20000).ConfigureAwait(false);
             Shot("checking");
-            // с VPN сайты открыты и так: подбор это замечает и честно не включается, поэтому дальше выбираем стратегию руками
-            await Check.Until(() => LogText().Contains("Без обхода:") || RealEngineTests.Winws().Length > 0, "решения подбора", 60000).ConfigureAwait(false);
+            // with a VPN the sites are open anyway: the search notices it and honestly does not turn on, so pick a strategy by hand from here on
+            await Check.Until(() => LogText().Contains("Без обхода:") || RealEngineTests.Winws().Length > 0, "the search to decide", 60000).ConfigureAwait(false);
             await Task.Delay(3000).ConfigureAwait(false);
             Shot("decision");
         }
 
-        [Test("включённый обход переживает перезапуск программы через задание автозапуска")]
+        [Test("a bypass that is on survives a restart of the program through the autostart task")]
         public static async Task Autostart()
         {
-            Check.That(ours, "установка не прошла");
+            Check.That(ours, "the installation failed");
             Signal("Exit");
-            await Check.Until(() => Apps().Length == 0 && RealEngineTests.Winws().Length == 0, "выхода", 15000).ConfigureAwait(false);
+            await Check.Until(() => Apps().Length == 0 && RealEngineTests.Winws().Length == 0, "the exit", 15000).ConfigureAwait(false);
             var settings = Settings.Load(Path.Combine(Home, @"data\settings.json"));
-            Check.That(settings.CoreVersion != null, "ядро не установилось");
+            Check.That(settings.CoreVersion != null, "the core was not installed");
             settings.Remember(NetworkId.Current() ?? "", "ALT11");
             settings.WasOn = true;
             settings.Save();
             using (Process.Start(new ProcessStartInfo(Installer.Default.Exe) { UseShellExecute = false })) { }
-            await Check.Until(() => Window() != IntPtr.Zero && RealEngineTests.Winws().Length == 1, "окна и winws2", 30000).ConfigureAwait(false);
-            await Check.Until(() => LogText().Contains("Проверка ALT11"), "проверки", 40000).ConfigureAwait(false);
+            await Check.Until(() => Window() != IntPtr.Zero && RealEngineTests.Winws().Length == 1, "the window and winws2", 30000).ConfigureAwait(false);
+            await Check.Until(() => LogText().Contains("Проверка ALT11"), "the check", 40000).ConfigureAwait(false);
             await Task.Delay(6000).ConfigureAwait(false);
             Shot("on");
 
             await Click(198, 429).ConfigureAwait(false);
             Shot("settings");
             await Click(420, 212).ConfigureAwait(false);
-            await Check.Until(() => Installer.Default.AutostartAsync().Result, "задания в планировщике", 10000).ConfigureAwait(false);
+            await Check.Until(() => Installer.Default.AutostartAsync().Result, "the task in the scheduler", 10000).ConfigureAwait(false);
             Signal("Exit");
-            await Check.Until(() => Apps().Length == 0 && RealEngineTests.Winws().Length == 0, "выхода", 15000).ConfigureAwait(false);
+            await Check.Until(() => Apps().Length == 0 && RealEngineTests.Winws().Length == 0, "the exit", 15000).ConfigureAwait(false);
 
-            Check.Same(0, await Tool.RunAsync("schtasks.exe", "/run /tn PacketsPlease").ConfigureAwait(false), "запуск задания");
-            await Check.Until(() => Apps().Length == 1 && RealEngineTests.Winws().Length == 1, "обхода после входа в Windows", 30000).ConfigureAwait(false);
-            Check.That(Window() == IntPtr.Zero, "при автозапуске окно не должно выскакивать");
+            Check.Same(0, await Tool.RunAsync("schtasks.exe", "/run /tn PacketsPlease").ConfigureAwait(false), "starting the task");
+            await Check.Until(() => Apps().Length == 1 && RealEngineTests.Winws().Length == 1, "the bypass after signing in to Windows", 30000).ConfigureAwait(false);
+            Check.That(Window() == IntPtr.Zero, "the window must not pop up on autostart");
         }
 
-        [Test("«Удалить программу» убирает всё: файлы, ярлык, запись, задание")]
+        [Test("'remove the program' cleans up everything: files, shortcut, entry, task")]
         public static async Task Uninstall()
         {
-            Check.That(ours, "установка не прошла");
+            Check.That(ours, "the installation failed");
             try { await UninstallByHand().ConfigureAwait(false); }
             finally
             {
-                // если кнопка не сработала, проверка всё равно убирает то, что поставила
+                // if the button did not work, the test still removes what it installed
                 if (Directory.Exists(Home) || Registered())
                 {
-                    Suite.Line("         прибираем за проверкой");
+                    Suite.Line("         cleaning up after the test");
                     foreach (var app in Apps()) { app.Kill(); app.WaitForExit(5000); }
                     if (WindowTests.Shots != null && File.Exists(Path.Combine(Home, @"data\log.txt"))) File.Copy(Path.Combine(Home, @"data\log.txt"), Path.Combine(WindowTests.Shots, "real-log.txt"), true);
                     await Installer.Default.UninstallAsync().ConfigureAwait(false);
@@ -354,17 +354,17 @@ namespace PacketsPlease.Tests
         {
             if (WindowTests.Shots != null) File.WriteAllText(Path.Combine(WindowTests.Shots, "real-log.txt"), LogText());
             Signal("Show");
-            await Check.Until(() => Window() != IntPtr.Zero, "окна").ConfigureAwait(false);
+            await Check.Until(() => Window() != IntPtr.Zero, "the window").ConfigureAwait(false);
             await Task.Delay(500).ConfigureAwait(false);
             await Click(198, 429).ConfigureAwait(false);
             await Click(581, 438).ConfigureAwait(false);
             Shot("uninstall");
             await Click(600, 432).ConfigureAwait(false);
-            await Check.Until(() => Apps().Length == 0 && RealEngineTests.Winws().Length == 0, "закрытия", 20000).ConfigureAwait(false);
-            await Check.Until(() => !Directory.Exists(Home), "удаления папки", 40000).ConfigureAwait(false);
-            Check.That(!File.Exists(Link), "остался ярлык");
-            Check.That(!Registered(), "осталась запись в списке программ");
-            Check.That(!await Installer.Default.AutostartAsync().ConfigureAwait(false), "осталось задание");
+            await Check.Until(() => Apps().Length == 0 && RealEngineTests.Winws().Length == 0, "the program to close", 20000).ConfigureAwait(false);
+            await Check.Until(() => !Directory.Exists(Home), "the folder to be deleted", 40000).ConfigureAwait(false);
+            Check.That(!File.Exists(Link), "the shortcut is still there");
+            Check.That(!Registered(), "the entry in the list of programs is still there");
+            Check.That(!await Installer.Default.AutostartAsync().ConfigureAwait(false), "the task is still there");
         }
 
         struct Size4 { public int Left, Top, Right, Bottom; }

@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 namespace PacketsPlease.Core
 {
     /// <summary>
-    /// Просит service.bat посчитать переменные стратегии и читает ответ.
-    /// Так правила остаются в ядре: если Flowseal их поменяет, программу править не придётся.
+    /// Asks service.bat to compute the variables of a strategy and reads the answer.
+    /// The rules stay in the core this way: if Flowseal changes them, the program needs no edits.
     /// </summary>
     static class ServiceVariables
     {
@@ -20,7 +20,7 @@ namespace PacketsPlease.Core
         public static async Task<IReadOnlyDictionary<string, string>> LoadAsync(string folder, IEnumerable<string> loaders, CancellationToken cancel)
         {
             var calls = loaders.Distinct(StringComparer.OrdinalIgnoreCase).Select(l => "call \".\\service.bat\" " + l + " >nul 2>nul").ToList();
-            // «.\» нужно: в Windows бывает запрещён поиск программ в текущей папке
+            // ".\" is needed: Windows may be set not to look for programs in the current folder
             if (calls.Count == 0) return new Dictionary<string, string>();
 
             var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /s /c \"" + string.Join(" & ", calls) + " & set\"")

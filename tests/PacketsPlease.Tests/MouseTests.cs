@@ -10,8 +10,8 @@ using PacketsPlease.UI;
 namespace PacketsPlease.Tests
 {
     /// <summary>
-    /// Настоящая мышь: курсор на пару секунд двигается сам, окно выходит поверх остальных.
-    /// Только по просьбе, словом only=MouseTests: за компьютером в это время лучше ничего не нажимать.
+    /// A real mouse: the cursor moves by itself for a couple of seconds and the window comes to the front.
+    /// Only on request, with only=MouseTests: better not to press anything on the computer during that time.
     /// </summary>
     [Alone, Asked]
     static class MouseTests
@@ -22,7 +22,7 @@ namespace PacketsPlease.Tests
             public void Say(string what) => Seen.Add(Environment.TickCount % 100000 + " [" + GetMessageTime() % 100000 + "] " + what);
             public bool PreFilterMessage(ref Message m)
             {
-                if (m.Msg == 0x201 || m.Msg == 0x202 || m.Msg == 0x203) Say("сообщение 0x" + m.Msg.ToString("X") + " окну " + m.HWnd);
+                if (m.Msg == 0x201 || m.Msg == 0x202 || m.Msg == 0x203) Say("message 0x" + m.Msg.ToString("X") + " to window " + m.HWnd);
                 return false;
             }
         }
@@ -32,20 +32,20 @@ namespace PacketsPlease.Tests
             var at = window.PointToScreen(window.Middle(id));
             SetCursorPos(at.X, at.Y);
             await Task.Delay(60);
-            Check.That(WindowFromPoint(at) == window.Handle, "под курсором чужое окно, не нажимаем");
+            Check.That(WindowFromPoint(at) == window.Handle, "another window is under the cursor, not pressing");
             mouse_event(2, 0, 0, 0, IntPtr.Zero);
             await Task.Delay(70);
             mouse_event(4, 0, 0, 0, IntPtr.Zero);
             await Task.Delay(260);
         }
 
-        [Test("настоящие нажатия на поле: открыть, закрыть, открыть, закрыть, начиная с самого первого")]
+        [Test("real clicks on the field: open, close, open, close, starting with the very first one")]
         public static void Toggle() => LiveTests.Live(async r =>
         {
             var spy = new Spy();
             GetCursorPos(out var was);
             Application.AddMessageFilter(spy);
-            r.Window.MouseDown += (s, e) => spy.Say("нажатие дошло до окна");
+            r.Window.MouseDown += (s, e) => spy.Say("the click reached the window");
             try
             {
                 r.Window.Quiet = false;
@@ -63,12 +63,12 @@ namespace PacketsPlease.Tests
                     if (menu != known)
                     {
                         known = menu;
-                        spy.Say("новый список");
-                        menu.Closed += (s, e) => spy.Say("список закрылся: " + e.CloseReason);
+                        spy.Say("a new list");
+                        menu.Closed += (s, e) => spy.Say("the list closed: " + e.CloseReason);
                     }
                     if (id != "settings" && id != "back") shown.Add(menu.Visible);
                 }
-                Check.Same("ДнДнДнДнДн", string.Concat(shown.Select(s => s ? "Д" : "н")), "открыт ли список после каждого нажатия:");
+                Check.Same("YnYnYnYnYn", string.Concat(shown.Select(s => s ? "Y" : "n")), "whether the list is open after each click:");
             }
             finally { foreach (var line in spy.Seen) Suite.Line("         " + line); Application.RemoveMessageFilter(spy); SetCursorPos(was.X, was.Y); }
         });

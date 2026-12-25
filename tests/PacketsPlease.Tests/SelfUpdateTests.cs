@@ -10,13 +10,13 @@ using PacketsPlease.UI;
 
 namespace PacketsPlease.Tests
 {
-    /// <summary>Обновление самой программы. Всё происходит во временной папке: установленную программу и систему эти проверки не трогают.</summary>
+    /// <summary>Updates of the program itself. Everything happens in a temporary folder: these tests do not touch the installed program or the system.</summary>
     [Alone]
     static class SelfUpdateTests
     {
         const string Next = "9.9.9";
 
-        /// <summary>Настоящая программа, у которой в свойствах файла другая версия. У сломанной испорчено имя файла настроек, и она падает при запуске.</summary>
+        /// <summary>The real program with another version in its file properties. The broken one has a spoiled settings file name and crashes at start.</summary>
         static string Exe(bool broken = false)
         {
             var data = File.ReadAllBytes(Installer.Self);
@@ -32,7 +32,7 @@ namespace PacketsPlease.Tests
                     Buffer.BlockCopy(b, 0, data, i, b.Length);
                     found++;
                 }
-                Check.That(found > 0, "в программе нет строки " + was);
+                Check.That(found > 0, "the program has no string " + was);
             }
             Swap(Installer.OwnVersion, Next);
             if (broken) Swap("settings.json", "settings.j|on");
@@ -43,30 +43,30 @@ namespace PacketsPlease.Tests
 
         static FakeGitHub Hub(string exe) => new FakeGitHub(exe) { Tag = "v" + Next, Name = "PacketsPlease.exe" };
 
-        [Test("новый выпуск находится, а старый, пробный, пустой и отсутствующий не предлагаются")]
+        [Test("a new release is found; old, test, empty and missing ones are not offered")]
         public static async Task Finding()
         {
-            Check.Same(Next, Installer.VersionOf(Exe()).Substring(0, 5), "версия поддельного выпуска");
+            Check.Same(Next, Installer.VersionOf(Exe()).Substring(0, 5), "the version of the fake release");
             using (var hub = Hub(Exe()))
             {
                 Task<Release> Ask(string mine) => new AppUpdater(Temp.Folder(), mine, hub.Api).LatestAsync(CancellationToken.None);
                 Check.Same(Next, (await Ask("0.1.0"))?.Version);
-                Check.Same(null, await Ask(Next), "та же версия");
-                Check.Same(null, await Ask("10.0.0"), "версия старее");
+                Check.Same(null, await Ask(Next), "the same version");
+                Check.Same(null, await Ask("10.0.0"), "an older version");
                 hub.Tag = "v9.9.9-beta";
-                Check.Same(null, await Ask("0.1.0"), "пробный выпуск");
+                Check.Same(null, await Ask("0.1.0"), "a test release");
                 hub.Tag = "v" + Next;
                 hub.Name = "source.zip";
-                Check.Same(null, await Ask("0.1.0"), "выпуск без exe");
+                Check.Same(null, await Ask("0.1.0"), "a release without an exe");
                 hub.Missing = true;
-                Check.Same(null, await Ask("0.1.0"), "выпусков ещё не было");
+                Check.Same(null, await Ask("0.1.0"), "no releases yet");
                 hub.Missing = false;
                 hub.Down = true;
                 await Check.Throws<CoreException>(() => Ask("0.1.0"));
             }
         }
 
-        [Test("скачанное проверяется: сумма, размер, версия, адрес; плохой файл не остаётся")]
+        [Test("the download is checked: sum, size, version, address; a bad file does not stay")]
         public static async Task Refusing()
         {
             async Task Refused(string archive, Action<FakeGitHub> spoil, string why)
@@ -79,8 +79,8 @@ namespace PacketsPlease.Tests
                     var release = await updater.LatestAsync(CancellationToken.None);
                     if (why.Contains("не защищён")) release.Url = "http://example.com/PacketsPlease.exe";
                     var error = await Check.Throws<CoreException>(() => updater.DownloadAsync(release, null, CancellationToken.None));
-                    Check.That(error.Message.Contains(why), "ждали «" + why + "», получили «" + error.Message + "»");
-                    Check.Same(0, Directory.GetFiles(temp).Length, "осталось файлов");
+                    Check.That(error.Message.Contains(why), "expected '" + why + "', got '" + error.Message + "'");
+                    Check.Same(0, Directory.GetFiles(temp).Length, "files left");
                 }
             }
             await Refused(Exe(), h => h.Digest = new string('0', 64), "сумма не сошлась");
@@ -91,23 +91,23 @@ namespace PacketsPlease.Tests
             await Refused(FakeCore.Zip("2.0.1"), h => { }, "другая версия");
         }
 
-        [Test("замена: прежняя версия сохраняется и возвращается; более новую установленную узнаём")]
+        [Test("replacing: the previous version is kept and comes back; a newer installed one is recognised")]
         public static void Replace()
         {
             var installer = new Installer(Temp.Folder());
-            Check.That(!installer.HasSameFile && installer.NewerInstalled == null && !installer.Restore(), "пустая папка");
+            Check.That(!installer.HasSameFile && installer.NewerInstalled == null && !installer.Restore(), "an empty folder");
             File.Copy(Exe(), installer.Exe);
             Check.Same(Next, installer.NewerInstalled);
             installer.Install();
-            Check.That(installer.HasSameFile && installer.NewerInstalled == null, "новый файл не встал");
-            Check.That(!File.Exists(installer.Exe + ".new"), "остался промежуточный файл");
-            Check.That(installer.Restore(), "вернуть нечего");
-            Check.Same(Next, installer.NewerInstalled, "вернулась");
+            Check.That(installer.HasSameFile && installer.NewerInstalled == null, "the new file is not in place");
+            Check.That(!File.Exists(installer.Exe + ".new"), "the intermediate file is still there");
+            Check.That(installer.Restore(), "there is nothing to bring back");
+            Check.Same(Next, installer.NewerInstalled, "came back");
             AppUpdater.Clean(Path.Combine(installer.Home, @"data\temp"));
-            Check.Same(0, Directory.GetFiles(Path.Combine(installer.Home, @"data\temp")).Length, "временных файлов");
+            Check.Same(0, Directory.GetFiles(Path.Combine(installer.Home, @"data\temp")).Length, "temporary files");
         }
 
-        [Test("в окне: сначала предлагаем программу, посреди проверки не предлагаем, ошибку объясняем, обход не страдает")]
+        [Test("in the window: offer the program first, offer nothing during a check, explain an error, the bypass is not affected")]
         public static void Offer()
         {
             using (var hub = Hub(Exe()))
@@ -115,37 +115,37 @@ namespace PacketsPlease.Tests
                 {
                     await r.Click("green");
                     await r.On();
-                    Check.That(!await r.Control.LookForUpdate(), "ядро ведь не ответило");
+                    Check.That(!await r.Control.LookForUpdate(), "the core did not answer after all");
                     await Task.Delay(50);
-                    Check.That(r.Control.State.OfferIsApp && r.Control.State.Offer.Version == Next, "обновление не предложено");
+                    Check.That(r.Control.State.OfferIsApp && r.Control.State.Offer.Version == Next, "the update was not offered");
                     r.SamePicture("offer-app");
-                    Check.That(r.App.Menu.Items.OfType<Menus.Row>().Any(i => i.Text == "Обновить до " + Next), "нет в меню трея");
+                    Check.That(r.App.Menu.Items.OfType<Menus.Row>().Any(i => i.Text == "Обновить до " + Next), "missing from the tray menu");
                     hub.Digest = new string('0', 64);
                     await r.Control.LookForUpdate();
                     await Task.Delay(50);
                     await r.Click("update");
-                    await LiveTests.Rig.Wait(() => r.Window.Telegram != null, "объяснения");
+                    await LiveTests.Rig.Wait(() => r.Window.Telegram != null, "the explanation");
                     Check.That(r.Window.Telegram.Contains("не обновилась") && r.Window.Telegram.Contains("сумма"), r.Window.Telegram);
-                    Check.That(r.Engine.Running && r.Control.State.Mode == Mode.On && r.Control.State.Download == null, "обход пострадал");
+                    Check.That(r.Engine.Running && r.Control.State.Mode == Mode.On && r.Control.State.Download == null, "the bypass was affected");
                     r.SamePicture("offer-failed");
                     await r.Click("telegram");
                     _ = r.Control.Search();
-                    await LiveTests.Rig.Wait(() => r.Control.State.Mode == Mode.Searching, "подбора");
-                    Check.That(r.Control.State.NewApp != null && !r.Window.Buttons.Contains("update"), "предложили посреди подбора");
+                    await LiveTests.Rig.Wait(() => r.Control.State.Mode == Mode.Searching, "the search");
+                    Check.That(r.Control.State.NewApp != null && !r.Window.Buttons.Contains("update"), "offered in the middle of a search");
                     await r.On();
-                    Check.That(r.Window.Buttons.Contains("update"), "после подбора не вернулось");
+                    Check.That(r.Window.Buttons.Contains("update"), "did not come back after the search");
                 }, r => r.Self = new AppUpdater(Path.Combine(r.Root, "temp"), "0.1.0", hub.Api));
         }
 
-        [Test("целиком: скачали, прежняя закрылась, новая встала на место и запустилась, настройки целы")]
+        [Test("as a whole: downloaded, the previous one closed, the new one took its place and started, settings are intact")]
         public static void Whole() => Update(false);
 
-        [Test("целиком: новая версия падает при запуске, прежняя возвращается сама")]
+        [Test("as a whole: the new version crashes at start, the previous one comes back by itself")]
         public static void Broken() => Update(true);
 
         static void Update(bool broken)
         {
-            // программа просит права администратора; здесь они не нужны
+            // the program asks for administrator rights; they are not needed here
             Environment.SetEnvironmentVariable("__COMPAT_LAYER", "RunAsInvoker");
             Mutex only = null;
             EventWaitHandle exit = null;
@@ -157,12 +157,12 @@ namespace PacketsPlease.Tests
                 {
                     LiveTests.Live(async r =>
                     {
-                        r.Control.Settings.Remember("дом", "ALT10");
+                        r.Control.Settings.Remember("home", "ALT10");
                         r.Control.Settings.Save();
                         await r.Control.LookForUpdate();
                         r.Window.Hide();
                         _ = r.Control.TakeOffer();
-                        await LiveTests.Rig.Wait(() => r.Window.IsDisposed, "просьбы закрыться от новой версии", 15000);
+                        await LiveTests.Rig.Wait(() => r.Window.IsDisposed, "the new version to ask us to close", 15000);
                     }, r =>
                     {
                         installer = new Installer(r.Root);
@@ -176,18 +176,18 @@ namespace PacketsPlease.Tests
                     var wanted = broken ? "Запуск " + Installer.OwnVersion + " --tray --failed=" + Next : "Запуск " + Next + " --tray --updated";
                     while (!LogText().Contains(wanted))
                     {
-                        Check.That(clock.ElapsedMilliseconds < 20000, "нет строки «" + wanted + "» в журнале, есть: " + LogText());
+                        Check.That(clock.ElapsedMilliseconds < 20000, "no line '" + wanted + "' in the log, there is: " + LogText());
                         Thread.Sleep(20);
                     }
-                    Suite.Line("         " + (broken ? "прежняя вернулась за " : "новая запустилась за ") + clock.ElapsedMilliseconds + " мс");
-                    // обновлявший exe убедился, что программа жива, и вышел; осталась одна программа на своём месте
-                    Check.Until(() => Running().Length == 1, "выхода обновлявшего", 40000).Wait();
+                    Suite.Line("         " + (broken ? "the previous one came back in " : "the new one started in ") + clock.ElapsedMilliseconds + " ms");
+                    // the updating exe has made sure that the program is alive and has exited; one program is left, in its place
+                    Check.Until(() => Running().Length == 1, "the updating copy to exit", 40000).Wait();
                     Thread.Sleep(500);
-                    Check.Same(installer.Exe.ToLowerInvariant(), Running().Single().MainModule.FileName.ToLowerInvariant(), "работает");
-                    Check.Same(broken ? Installer.OwnVersion : Next, Installer.VersionOf(installer.Exe).Substring(0, 5), "версия на диске");
-                    Check.List(Settings.Load(Path.Combine(installer.Home, @"data\settings.json")).Known("дом"), "ALT10");
+                    Check.Same(installer.Exe.ToLowerInvariant(), Running().Single().MainModule.FileName.ToLowerInvariant(), "running");
+                    Check.Same(broken ? Installer.OwnVersion : Next, Installer.VersionOf(installer.Exe).Substring(0, 5), "the version on disk");
+                    Check.List(Settings.Load(Path.Combine(installer.Home, @"data\settings.json")).Known("home"), "ALT10");
                     exit.Set();
-                    Check.Until(() => Running().Length == 0, "закрытия", 15000).Wait();
+                    Check.Until(() => Running().Length == 0, "the program to close", 15000).Wait();
                 }
                 finally
                 {

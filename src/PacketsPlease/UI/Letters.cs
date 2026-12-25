@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 
 namespace PacketsPlease.UI
 {
-    /// <summary>Шрифт Handjet, вшитый в программу, и печать строк по базовой линии.</summary>
+    /// <summary>The Handjet font embedded in the program, and drawing of text lines by the baseline.</summary>
     static class Letters
     {
         static readonly PrivateFontCollection Fonts = new PrivateFontCollection();
@@ -23,7 +23,7 @@ namespace PacketsPlease.UI
             {
                 var bytes = new byte[stream.Length];
                 stream.Read(bytes, 0, bytes.Length);
-                // память шрифта должна жить, пока живёт программа
+                // the memory of the font must live as long as the program
                 var memory = Marshal.AllocCoTaskMem(bytes.Length);
                 Marshal.Copy(bytes, 0, memory, bytes.Length);
                 Fonts.AddMemoryFont(memory, bytes.Length);
@@ -48,7 +48,7 @@ namespace PacketsPlease.UI
             }
         }
 
-        /// <summary>Тот же шрифт для поля ввода: обычные элементы Windows находят его под другим именем.</summary>
+        /// <summary>The same font for the text box: standard Windows controls find it under another name.</summary>
         public static IntPtr ForField(int height) => CreateFont(-height, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, "Handjet SemiBold");
 
         public static float Width(string text, float size, float spacing = 0)
@@ -56,7 +56,7 @@ namespace PacketsPlease.UI
             lock (Ruler) return Ruler.MeasureString(text, Of(size), PointF.Empty, Plain).Width + spacing * text.Length;
         }
 
-        /// <summary>Печатает строку так, как её ставит браузер: по центру строки заданной высоты.</summary>
+        /// <summary>Draws a line the way a browser does: centred in a line of the given height.</summary>
         public static void Draw(Graphics g, string text, float x, float y, float size, float line, Color color, float spacing = 0)
         {
             var top = y + (line - (CssAscent + CssDescent) * size) / 2 + (CssAscent - Ascent) * size;
@@ -81,7 +81,7 @@ namespace PacketsPlease.UI
             return text.TrimEnd() + "…";
         }
 
-        /// <summary>Делит текст на строки по словам.</summary>
+        /// <summary>Splits text into lines by words.</summary>
         public static List<string> Wrap(string text, float size, float width)
         {
             var lines = new List<string>();
@@ -90,7 +90,7 @@ namespace PacketsPlease.UI
                 var line = "";
                 foreach (var part in paragraph.Split(' '))
                 {
-                    // длинный путь без пробелов режется по ширине
+                    // a long path without spaces is cut by width
                     var word = part;
                     while (Width(word, size) > width)
                     {

@@ -4,7 +4,7 @@ using static PacketsPlease.Scene.Draw;
 
 namespace PacketsPlease.Scene
 {
-    /// <summary>Улица сверху и пути, по которым ходят люди.</summary>
+    /// <summary>The street from above and the paths people walk along.</summary>
     static partial class Art
     {
         public static Layer Street(bool yt, bool dc, char lamp)
@@ -46,7 +46,7 @@ namespace PacketsPlease.Scene
                         p.Px(x + 0.5, y, '9');
                     }
                 }
-                // стена
+                // wall
                 p.Rect(0, 0, 232, 5, '4');
                 p.Rect(0, 0, 232, 0.5, '5');
                 p.Rect(0, 4.5, 232, 0.5, '5');
@@ -84,7 +84,7 @@ namespace PacketsPlease.Scene
                     p.Rect(x + 1, 11.5, 3.5, 0.5, '6');
                 }
                 p.Ramp(0, 15, 236, 4, "91", (x, y) => y < 17.5 ? 0 : 0.6, 0);
-                // дома за границей: вывеска и витрины горят, если сайт открывается
+                // buildings across the border: the sign and the windows are lit if the site opens
                 {
                     var n = 0;
                     foreach (var (x, w, sign) in House)
@@ -178,7 +178,7 @@ namespace PacketsPlease.Scene
                         n++;
                     }
                 }
-                // разметка у шлагбаума
+                // road markings by the barrier
                 p.Area(164, 18, 14, 33, (u, v) => (u + v) % 7 < 3.5 ? '9' : '\0');
                 p.Area(186, 18, 14, 33, (u, v) => (u + v) % 7 < 3.5 ? '9' : '\0');
                 for (int x = 206; x < 340; x += 12)
@@ -195,7 +195,7 @@ namespace PacketsPlease.Scene
                     p.Rect(x, 36.5, 1, 0.5, '9');
                     p.Rect(x + 14, 24.5, 1, 0.5, '9');
                 }
-                // конусы, урна
+                // cones, a bin
                 foreach (var (x, y) in new (double, double)[] { (206, 24), (208, 53) })
                 {
                     p.Rect(x - 2, y, 5, 1, '8');
@@ -205,7 +205,7 @@ namespace PacketsPlease.Scene
                         p.Rect(x + 0.5 - w / 2, y - 6 + j, w, 1, j == 2 || j == 3 ? 'i' : 'h');
                     }
                 }
-                // грузовик
+                // truck
                 {
                     Layer q = new Layer(48, 20);
                     q.Rect(2, 0, 24, 8, 'o');
@@ -236,7 +236,7 @@ namespace PacketsPlease.Scene
                     }
                     p.Put(q.Grid, 295, 40);
                 }
-                // лужи
+                // puddles
                 foreach (var (x, y, a, b) in new (double, double, double, double)[] { (222, 47, 11, 2.6), (70, 28, 7, 1.8), (250, 44, 8, 2) })
                 {
                     p.Area(x - a, y - b, a * 2, b * 2, (u, v) =>
@@ -245,7 +245,7 @@ namespace PacketsPlease.Scene
                         return d > 1 ? '\0' : d > 0.72 ? '3' : v < y - b * 0.2 && u < x ? 'E' : 'j';
                     });
                 }
-                // будка: крыша, стенка, тень
+                // the booth: roof, wall, shadow
                 p.Area(163, 31, 12, 23, (u, v) => u - 163 < 9 && v > 31 + (u - 163) * 0.5 ? '9' : '\0');
                 p.Rect(123, 26, 40, 19, 'a');
                 for (int x = 128; x < 163; x += 5)
@@ -295,19 +295,19 @@ namespace PacketsPlease.Scene
             });
         }
 
-        /// <summary>x, y — ступни в пикселях; четыре фазы шага, опорная нога стоит на месте</summary>
+        /// <summary>x, y are the feet in pixels; four phases of a step, the standing leg stays in place</summary>
         public static int Who(int i) => Cast[(i % 16 + 16) % 16];
 
         public static int Goal(int i) => (new[] { 0, 1, 0, 1, 1, 0, 1, 0 })[Who(i)];
 
-        /// <summary>очередь змейкой: t — расстояние до двери кабинки</summary>
+        /// <summary>a winding queue: t is the distance to the booth door</summary>
         public static (double x, double y, int dir) QueueAt(double t) => t <= 102 ? (116 - t, 46, 1)
             : t <= 114 ? (14, 148 - t, 1)
             : t <= 204 ? (t - 100, 34, -1)
             : t <= 216 ? (104, 238 - t, -1)
             : (320 - t, 22, 1);
 
-        /// <summary>путь от кабинки под шлагбаумом к двери нужного дома</summary>
+        /// <summary>the path from the booth under the barrier to the door of the right building</summary>
         public static (double x, double y) RoadAt(double d, int h)
         {
             int a = 36;

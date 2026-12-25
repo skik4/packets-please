@@ -13,16 +13,16 @@ using System.Threading.Tasks;
 
 namespace PacketsPlease.Tests
 {
-    /// <summary>Насколько умён блокировщик.</summary>
+    /// <summary>How clever the blocker is.</summary>
     enum Strictness
     {
-        /// <summary>Читает имя сайта только внутри одного пакета: обманывается любым разрезом.</summary>
+        /// <summary>Reads the site name only inside one packet: any split fools it.</summary>
         Packet,
-        /// <summary>Собирает начало соединения по номерам байтов: разрез не помогает, нужны поддельные пакеты.</summary>
+        /// <summary>Reassembles the start of a connection by byte numbers: a split does not help, fake packets are needed.</summary>
         Flow
     }
 
-    /// <summary>Решение блокировщика по пакетам одного компьютера. Чистая логика, без драйвера.</summary>
+    /// <summary>The decision of the blocker based on the packets of one computer. Pure logic, no driver.</summary>
     sealed class Censor
     {
         static readonly string[] Closed = { "youtube.com", "ytimg.com", "googlevideo.com", "discord.com", "discord.gg", "discordapp.com" };
@@ -33,7 +33,7 @@ namespace PacketsPlease.Tests
         public Strictness Level;
         public int Blocks;
 
-        /// <summary>true: пакет не пропускать, соединение оборвать.</summary>
+        /// <summary>true: do not let the packet through, drop the connection.</summary>
         public bool Stops(int port, uint seq, bool syn, byte[] data)
         {
             if (syn) { streams[port] = new Stream { Start = unchecked(seq + 1) }; return false; }
@@ -51,7 +51,7 @@ namespace PacketsPlease.Tests
             {
                 var at = unchecked(seq - s.Start.Value);
                 if (at >= s.Bytes.Length) return false;
-                // кто первым занял место, тот и остаётся: на этом и ловят поддельные пакеты
+                // whoever takes the place first stays there: this is how fake packets work
                 for (var i = 0; i < data.Length && at + i < s.Bytes.Length; i++)
                     if (!s.Have[at + i]) { s.Have[at + i] = true; s.Bytes[at + i] = data[i]; }
                 var ready = Array.IndexOf(s.Have, false);
@@ -63,7 +63,7 @@ namespace PacketsPlease.Tests
             return s.Blocked = true;
         }
 
-        /// <summary>Имя сайта из начала TLS. null: имени ещё не видно, пустая строка: имени нет.</summary>
+        /// <summary>The site name from the start of TLS. null: the name is not visible yet, empty string: there is no name.</summary>
         public static string SiteName(byte[] b, int length)
         {
             int Two(int i) => b[i] << 8 | b[i + 1];
@@ -90,8 +90,8 @@ namespace PacketsPlease.Tests
     }
 
     /// <summary>
-    /// Поддельная блокировка на этом компьютере: встаёт после winws2 и рвёт соединения с YouTube и Discord.
-    /// Видит только порты, с которых соединяется сама проверка, поэтому чужих соединений не касается.
+    /// A fake blocker on this computer: stands after winws2 and drops connections to YouTube and Discord.
+    /// It sees only the ports from which the test itself connects, so it does not touch other connections.
     /// </summary>
     sealed class Blocker : IDisposable
     {
@@ -105,7 +105,7 @@ namespace PacketsPlease.Tests
         {
             Censor.Level = level;
             if (LoadLibrary(Path.Combine(bin, "WinDivert.dll")) == IntPtr.Zero) throw new Win32Exception();
-            // приоритет ниже, чем у winws2: сюда приходит то, что winws2 уже изменил
+            // the priority is lower than that of winws2: what arrives here has already been changed by winws2
             handle = WinDivertOpen("outbound and ip and tcp.DstPort == 443 and tcp.SrcPort >= " + FirstPort + " and tcp.SrcPort <= " + LastPort, 0, -1000, 0);
             if (handle == (IntPtr)(-1)) throw new Win32Exception();
             Core.Probe.Prepare = Bind;
@@ -139,7 +139,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        // ответ «соединение сброшено» от имени сайта
+        // a "connection reset" answer on behalf of the site
         void Reset(byte[] was, int ip, uint seen, byte[] address)
         {
             var p = new byte[40];
@@ -156,7 +156,7 @@ namespace PacketsPlease.Tests
             p[32] = 0x50;
             p[33] = 0x14;
             var back = (byte[])address.Clone();
-            back[10] &= 0xFD; // пакет входящий
+            back[10] &= 0xFD; // an inbound packet
             WinDivertHelperCalcChecksums(p, p.Length, back, 0);
             WinDivertSend(handle, p, p.Length, out _, back);
         }
@@ -178,7 +178,7 @@ namespace PacketsPlease.Tests
         [DllImport("WinDivert.dll")] static extern bool WinDivertClose(IntPtr handle);
     }
 
-    /// <summary>Блокировщик сам должен быть честным: проверяем его на настоящем начале TLS от Windows.</summary>
+    /// <summary>The blocker itself has to be honest: check it with a real TLS start from Windows.</summary>
     static class CensorTests
     {
         sealed class Tap : MemoryStream { public override int Read(byte[] buffer, int offset, int count) => 0; }
@@ -199,35 +199,35 @@ namespace PacketsPlease.Tests
             return packets.Select(p => censor.Stops(1, (uint)(1000 + p.At), false, p.Data)).ToList().Any(x => x);
         }
 
-        [Test("видит имя сайта в настоящем начале TLS, чужие сайты не трогает")]
+        [Test("sees the site name in a real TLS start, leaves other sites alone")]
         public static void Names()
         {
             Check.Same("www.youtube.com", Censor.SiteName(Hello("www.youtube.com"), Hello("www.youtube.com").Length));
             foreach (Strictness level in Enum.GetValues(typeof(Strictness)))
             {
-                Check.That(Blocked(level, (0, Hello("discord.com"))), level + ": пропустил закрытый сайт");
-                Check.That(!Blocked(level, (0, Hello("www.microsoft.com"))), level + ": закрыл чужой сайт");
-                Check.That(!Blocked(level, (0, Hello("notdiscord.com"))), level + ": закрыл похожий сайт");
+                Check.That(Blocked(level, (0, Hello("discord.com"))), level + ": let a blocked site through");
+                Check.That(!Blocked(level, (0, Hello("www.microsoft.com"))), level + ": blocked an unrelated site");
+                Check.That(!Blocked(level, (0, Hello("notdiscord.com"))), level + ": blocked a site with a similar name");
             }
         }
 
-        [Test("простой обманывается разрезом, строгий только поддельным пакетом")]
+        [Test("the simple one is fooled by a split, the strict one only by a fake packet")]
         public static void Levels()
         {
             var hello = Hello("www.youtube.com");
             var fake = Hello("www.google.com");
             var cut = new[] { (0, Part(hello, 0, 1)), (1, Part(hello, 1, hello.Length - 1)) };
             var disorder = new[] { (60, Part(hello, 60, hello.Length - 60)), (0, Part(hello, 0, 60)) };
-            Check.That(!Blocked(Strictness.Packet, cut) && !Blocked(Strictness.Packet, disorder), "простой собрал разрез");
-            Check.That(Blocked(Strictness.Flow, cut) && Blocked(Strictness.Flow, disorder), "строгий не собрал разрез");
-            Check.That(!Blocked(Strictness.Flow, (0, fake), (0, hello)), "строгий не поверил подделке на том же месте");
-            Check.That(Blocked(Strictness.Flow, (-10000, fake), (0, hello)), "строгий поверил подделке не на своём месте");
+            Check.That(!Blocked(Strictness.Packet, cut) && !Blocked(Strictness.Packet, disorder), "the simple one reassembled the split");
+            Check.That(Blocked(Strictness.Flow, cut) && Blocked(Strictness.Flow, disorder), "the strict one did not reassemble the split");
+            Check.That(!Blocked(Strictness.Flow, (0, fake), (0, hello)), "the strict one did not believe a fake in the same place");
+            Check.That(Blocked(Strictness.Flow, (-10000, fake), (0, hello)), "the strict one believed a fake in the wrong place");
         }
     }
 
     /// <summary>
-    /// Весь путь под блокировкой: сайты, winws2 и стратегии настоящие, блокировка поддельная.
-    /// Работает и при включённом VPN. Нужны права администратора.
+    /// The whole path under blocking: the sites, winws2 and the strategies are real, the blocking is fake.
+    /// Works with a VPN turned on as well. Needs administrator rights.
     /// </summary>
     [Real]
     static class RealBlockedTests
@@ -248,59 +248,59 @@ namespace PacketsPlease.Tests
             {
                 var papers = new List<string>();
                 control.PaperLaid += (s, n, t) => papers.Add(s.Name);
-                control.Noticed += (k, t) => { said = t; Suite.Line("         сказали: " + t); };
+                control.Noticed += (k, t) => { said = t; Suite.Line("         said: " + t); };
                 var bare = await new Core.Probe().CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
-                Suite.Line("         блокировка без обхода: " + bare);
-                Check.That(bare.None, "блокировщик не закрыл сайты");
-                Check.That(await new Core.Probe().InternetAsync(CancellationToken.None).ConfigureAwait(false), "блокировщик задел остальной интернет");
+                Suite.Line("         blocking without a bypass: " + bare);
+                Check.That(bare.None, "the blocker did not block the sites");
+                Check.That(await new Core.Probe().InternetAsync(CancellationToken.None).ConfigureAwait(false), "the blocker affected the rest of the internet");
                 await story(blocker, control, papers).ConfigureAwait(false);
                 await control.TurnOff().ConfigureAwait(false);
-                Check.That(RealEngineTests.Winws().Length == 0, "winws2 остался");
+                Check.That(RealEngineTests.Winws().Length == 0, "winws2 is still running");
             }
         }
 
         static void Say(string what, Core.Controller control, List<string> papers, System.Diagnostics.Stopwatch clock) =>
-            Suite.Line("         " + what + ": " + control.State.Mode + ", " + control.State.Strategy + ", YouTube " + control.State.YouTube + ", Discord " + control.State.Discord + ", стратегий проверено " + papers.Count + ", " + clock.Elapsed.TotalSeconds.ToString("0.0") + " с");
+            Suite.Line("         " + what + ": " + control.State.Mode + ", " + control.State.Strategy + ", YouTube " + control.State.YouTube + ", Discord " + control.State.Discord + ", strategies checked " + papers.Count + ", " + clock.Elapsed.TotalSeconds.ToString("0.0") + " s");
 
-        [Test("простая блокировка: подбор находит стратегию, второй раз она включается сразу; закрылась часть сайтов: сообщаем, но сами не меняем")]
+        [Test("simple blocking: the search finds a strategy, the second time it turns on at once; some sites got blocked: we say so but change nothing ourselves")]
         public static Task Story() => With(Strictness.Packet, async (blocker, control, papers) =>
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
             await control.TurnOn().ConfigureAwait(false);
-            Say("подбор", control, papers, clock);
-            Check.Same(Core.Mode.On, control.State.Mode, "после подбора");
+            Say("search", control, papers, clock);
+            Check.Same(Core.Mode.On, control.State.Mode, "after the search");
 
             await control.TurnOff().ConfigureAwait(false);
             papers.Clear();
             clock.Restart();
             await control.TurnOn().ConfigureAwait(false);
-            Say("второй раз", control, papers, clock);
-            Check.That(control.State.Mode == Core.Mode.On && papers.Count == 0, "стратегия не запомнилась");
+            Say("second time", control, papers, clock);
+            Check.That(control.State.Mode == Core.Mode.On && papers.Count == 0, "the strategy was not remembered");
 
             var before = control.State.Strategy;
             blocker.Censor.Level = Strictness.Flow;
             clock.Restart();
             await control.CheckHealth().ConfigureAwait(false);
-            Say("блокировка стала строже", control, papers, clock);
-            Check.That(control.State.Mode == Core.Mode.Problem && papers.Count == 0 && control.State.Strategy == before, "ждали сообщение о частичной поломке без самовольной смены стратегии");
+            Say("blocking became stricter", control, papers, clock);
+            Check.That(control.State.Mode == Core.Mode.Problem && papers.Count == 0 && control.State.Strategy == before, "expected a message about a partial failure without changing the strategy");
         });
 
-        [Test("закрылось всё: автопочинка сама перебирает стратегии и оставляет лучшую")]
+        [Test("everything got blocked: auto-repair goes through the strategies and keeps the best one")]
         public static Task Repair() => With(Strictness.Packet, async (blocker, control, papers) =>
         {
-            // эта стратегия против строгой блокировки не открывает ничего, а некоторые другие открывают Discord
+            // this strategy opens nothing against strict blocking, while some others open Discord
             await control.Pick("ALT4").ConfigureAwait(false);
-            Check.Same(Core.Mode.On, control.State.Mode, "ALT4 при простой блокировке");
+            Check.Same(Core.Mode.On, control.State.Mode, "ALT4 under simple blocking");
             blocker.Censor.Level = Strictness.Flow;
             var clock = System.Diagnostics.Stopwatch.StartNew();
             await control.CheckHealth().ConfigureAwait(false);
-            Say("после починки", control, papers, clock);
-            Check.That(papers.Count > 1 && control.State.Strategy != "ALT4", "починка не искала");
-            Check.That(control.State.Mode != Core.Mode.Off && control.State.Discord == Core.SiteState.Open, "лучшая стратегия не оставлена");
-            Check.That(control.State.Mode == Core.Mode.On || said != null && said.Contains(control.State.Strategy), "о частичной починке не сказали");
+            Say("after the repair", control, papers, clock);
+            Check.That(papers.Count > 1 && control.State.Strategy != "ALT4", "the repair did not search");
+            Check.That(control.State.Mode != Core.Mode.Off && control.State.Discord == Core.SiteState.Open, "the best strategy was not kept");
+            Check.That(control.State.Mode == Core.Mode.On || said != null && said.Contains(control.State.Strategy), "nothing was said about the partial repair");
         });
 
-        [Test("каждая стратегия против обеих блокировок")]
+        [Test("every strategy against both kinds of blocking")]
         public static async Task Table()
         {
             RealEngineTests.NeedAdmin();
@@ -315,15 +315,15 @@ namespace PacketsPlease.Tests
                         using (new Blocker(folder.Bin, level))
                         {
                             var report = await new Core.Probe().CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
-                            line += (level == Strictness.Packet ? " простая: " : "   строгая: ") + (report.All ? "открыто" : "YouTube " + (report.YouTubeOpen ? "да" : "нет") + ", Discord " + (report.DiscordOpen ? "да" : "нет"));
+                            line += (level == Strictness.Packet ? " simple: " : "   strict: ") + (report.All ? "open" : "YouTube " + (report.YouTubeOpen ? "yes" : "no") + ", Discord " + (report.DiscordOpen ? "yes" : "no"));
                             works.TryGetValue(level, out var n);
                             works[level] = n + (report.All ? 1 : 0);
                         }
                     Suite.Line(line);
                     await engine.StopAsync().ConfigureAwait(false);
                 }
-            Suite.Line("         открывают всё: простая " + works[Strictness.Packet] + ", строгая " + works[Strictness.Flow] + " из " + folder.Strategies.Count);
-            Check.That(works[Strictness.Packet] > 0, "ни одна стратегия не прошла даже простую блокировку");
+            Suite.Line("         open everything: simple " + works[Strictness.Packet] + ", strict " + works[Strictness.Flow] + " of " + folder.Strategies.Count);
+            Check.That(works[Strictness.Packet] > 0, "no strategy got through even the simple blocking");
         }
     }
 }

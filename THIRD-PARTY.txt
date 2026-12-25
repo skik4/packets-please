@@ -1,11 +1,11 @@
-Packets, Please использует чужую работу. Спасибо авторам.
+Packets, Please builds on the work of others. Thanks to the authors.
 
-1. zapret-discord-youtube, Flowseal. Лицензия MIT.
+1. zapret-discord-youtube by Flowseal. MIT license.
    https://github.com/Flowseal/zapret-discord-youtube
-   Программа скачивает эту сборку с GitHub и запускает её. В саму программу она не входит.
-   Внутри сборки: zapret2 (bol-van, MIT) и WinDivert (Basil, LGPL 3 или GPL 2).
+   The program downloads this build from GitHub and runs it. It is not a part of the program itself.
+   Inside the build: zapret2 (bol-van, MIT) and WinDivert (Basil, LGPL 3 or GPL 2).
 
-2. Шрифт Handjet, вшит в программу. Лицензия SIL Open Font License 1.1.
+2. The Handjet font, embedded in the program. SIL Open Font License 1.1.
 
 Copyright 2018 The Handjet Project Authors (https://github.com/rosettatype/Handjet/)
 

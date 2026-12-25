@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 
 namespace PacketsPlease.Core
 {
-    /// <summary>Чем кончилась попытка открыть адрес.</summary>
+    /// <summary>How an attempt to open an address ended.</summary>
     enum Reach { Open, NoAddress, NoConnection, Broken, Stalled }
 
     sealed class SiteReport
@@ -21,18 +21,18 @@ namespace PacketsPlease.Core
         public bool DiscordOpen => Discord == Reach.Open;
         public bool All => YouTubeOpen && DiscordOpen;
         public bool None => !YouTubeOpen && !DiscordOpen;
-        /// <summary>Сколько адресов из всех ответило: отличает «почти работает» от «не работает».</summary>
+        /// <summary>How many of all the addresses answered: tells "almost works" from "does not work".</summary>
         public int Addresses;
         public int Sites => (YouTubeOpen ? 1 : 0) + (DiscordOpen ? 1 : 0);
         public int Score => Sites * 100 + Addresses;
-        /// <summary>Какие адреса не ответили: для журнала.</summary>
+        /// <summary>Which addresses did not answer: for the log.</summary>
         public string Failed = "";
         public override string ToString() => "YouTube: " + YouTube + ", Discord: " + Discord + (Failed == "" ? "" : " (" + Failed + ")");
     }
 
     interface IProbe
     {
-        /// <param name="deep">Не только открыть, но и скачать часть страницы: блокировка бывает и после первых килобайт.</param>
+        /// <param name="deep">Not only open the page but also download a part of it: blocking can start after the first kilobytes.</param>
         Task<SiteReport> CheckAsync(bool deep, CancellationToken cancel);
         Task<bool> InternetAsync(CancellationToken cancel);
     }
@@ -45,21 +45,21 @@ namespace PacketsPlease.Core
     }
 
     /// <summary>
-    /// Открывает YouTube и Discord так же, как браузер: TCP, TLS с проверкой сертификата, HTTP.
-    /// Голос Discord и настоящую скорость видео так не проверить, для этого есть кнопка «Попробовать другую».
+    /// Opens YouTube and Discord the way a browser does: TCP, TLS with certificate validation, HTTP.
+    /// Discord voice and real video speed cannot be checked this way; that is what the "Try another" button is for.
     /// </summary>
     sealed class Probe : IProbe
     {
         const int Port = 443;
-        // столько данных с запасом перекрывает блокировку «после 16–20 КБ»
+        // this much data safely covers blocking that starts "after 16–20 KB"
         const int Enough = 96 * 1024;
 
         public static readonly Target[] YouTube = { new Target("www.youtube.com", "/", Enough), new Target("i.ytimg.com", "/generate_204"), new Target("redirector.googlevideo.com", "/report_mapping") };
         public static readonly Target[] Discord = { new Target("discord.com", "/", Enough), new Target("gateway.discord.gg"), new Target("cdn.discordapp.com") };
 
-        /// <summary>Подробности неудач для реальных проверок.</summary>
+        /// <summary>Details of failures for the real tests.</summary>
         internal static Action<string> Trace;
-        /// <summary>Реальные проверки готовят здесь сокет до соединения.</summary>
+        /// <summary>The real tests prepare the socket here before it connects.</summary>
         internal static Action<Socket> Prepare;
 
         public TimeSpan Quick = TimeSpan.FromSeconds(3.5), Deep = TimeSpan.FromSeconds(8);
@@ -74,13 +74,13 @@ namespace PacketsPlease.Core
             return new SiteReport { YouTube = youtube.Result.Max(), Discord = discord.Result.Max(), Addresses = all.Count(a => a.Reach == Reach.Open), Failed = string.Join(", ", all.Where(a => a.Reach != Reach.Open).Select(a => a.Host + " " + a.Reach)) };
         }
 
-        // сайт открыт, только если ответили все его адреса
+        // a site is open only if all its addresses answered
         Task<Reach[]> SiteAsync(Target[] targets, bool deep, CancellationToken cancel) =>
             Task.WhenAll(targets.Select(t => TargetAsync(t, deep ? t.Bytes : 0, deep ? Deep : Quick, cancel)));
 
         public async Task<bool> InternetAsync(CancellationToken cancel)
         {
-            // сайты, которые не блокируют; хватит одного ответа
+            // sites that nobody blocks; one answer is enough
             var tries = new[] { "www.microsoft.com", "www.gstatic.com", "ya.ru" }.Select(h => TargetAsync(new Target(h), 0, Quick, cancel)).ToList();
             while (tries.Count > 0)
             {
@@ -92,8 +92,8 @@ namespace PacketsPlease.Core
         }
 
         /// <summary>
-        /// Оборванное соединение повторяется один раз, как это делает браузер. Без этого нельзя: режим YouTube
-        /// в ядре Flowseal сам сбрасывает первое соединение с каждым адресом googlevideo.com и рассчитывает на повтор.
+        /// A dropped connection is retried once, as a browser does. This is required: the YouTube mode
+        /// in the Flowseal core resets the first connection to every googlevideo.com address and counts on a retry.
         /// </summary>
         public static async Task<Reach> TargetAsync(Target target, int bytes, TimeSpan limit, CancellationToken cancel, IPAddress address = null, int port = Port, RemoteCertificateValidationCallback trust = null)
         {
@@ -139,7 +139,7 @@ namespace PacketsPlease.Core
                                     total += read;
                                     stage = Reach.Stalled;
                                     if (total >= bytes) return Reach.Open;
-                                    // перенаправление может быть коротким, а обычную страницу так обрывает только блокировка
+                                    // a redirect may be short, but only blocking cuts off a normal page like this
                                     if (read == 0) return whole ? Reach.Stalled : Reach.Open;
                                 }
                             }

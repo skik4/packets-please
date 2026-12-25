@@ -6,8 +6,8 @@ using static System.Math;
 namespace PacketsPlease.Scene
 {
     /// <summary>
-    /// Лист точек. Координаты в единицах по две точки, рисовать можно с точностью до половины единицы.
-    /// В ячейке лежит ключ краски, «.» означает пусто: один рисунок легко перекрасить.
+    /// A sheet of dots. Coordinates are in units of two dots; drawing is precise to half a unit.
+    /// Each cell holds a colour key, "." means empty: one picture is easy to recolour.
     /// </summary>
     sealed class Layer
     {
@@ -28,13 +28,13 @@ namespace PacketsPlease.Scene
 
         static int R(double v) => (int)Floor(v + 0.5);
 
-        /// <summary>Точка в координатах самих точек.</summary>
+        /// <summary>A dot in coordinates of the dots themselves.</summary>
         public void Raw(double x, double y, char ch)
         {
             if (x >= 0 && x < Width && y >= 0 && y < Height) Grid[(int)y][(int)x] = ch;
         }
 
-        /// <summary>Каждой точке области краску выбирает функция, '\0' оставляет точку как была.</summary>
+        /// <summary>A function picks the colour of every dot in the area; '\0' leaves the dot as it was.</summary>
         public void Area(double x, double y, double w, double h, Func<double, double, int, int, char> paint)
         {
             int x0 = R(x * 2), y0 = R(y * 2), x1 = Min(Width, x0 + R(w * 2)), y1 = Min(Height, y0 + R(h * 2));
@@ -57,11 +57,11 @@ namespace PacketsPlease.Scene
 
         public void Px(double x, double y, char ch) => Raw(R(x * 2), R(y * 2), ch);
 
-        /// <summary>Сетка точек, плотность от 0 до 16.</summary>
+        /// <summary>A grid of dots, density from 0 to 16.</summary>
         public void Dith(double x, double y, double w, double h, char ch, Func<double, double, double> level) =>
             Area(x, y, w, h, (u, v, i, j) => Draw.Bayer[j & 3][i & 3] < level(u, v) ? ch : '\0');
 
-        /// <summary>Переход между красками: функция даёт тон от 0 до 1, NaN оставляет точку как была.</summary>
+        /// <summary>A blend between colours: the function returns a tone from 0 to 1, NaN leaves the dot as it was.</summary>
         public void Ramp(double x, double y, double w, double h, string keys, Func<double, double, double> tone, double amp = 0) =>
             Area(x, y, w, h, (u, v, i, j) =>
             {
@@ -94,7 +94,7 @@ namespace PacketsPlease.Scene
             for (var i = 0; i <= n; i++) Rect(x0 + (x1 - x0) * i / n - t / 2, y0 + (y1 - y0) * i / n - t / 2, t, t, ch);
         }
 
-        /// <summary>Строка мелкого неразборчивого текста.</summary>
+        /// <summary>A line of small illegible text.</summary>
         public void Text(double x, double y, double w, char ch, Func<double> rnd)
         {
             int at = R(x * 2), top = R(y * 2), end = at + R(w * 2);
@@ -127,7 +127,7 @@ namespace PacketsPlease.Scene
     {
         public static readonly int[][] Bayer = { new[] { 0, 8, 2, 10 }, new[] { 12, 4, 14, 6 }, new[] { 3, 11, 1, 9 }, new[] { 15, 7, 13, 5 } };
 
-        // шрифт 5x7: семь строк буквы, каждая строка — пять бит в одном знаке
+        // a 5x7 font: seven rows per letter, each row is five bits in one character
         public static readonly Dictionary<char, int[]> Font = ReadFont(
             "А ehhvhhh Б vgguhhu В uhhuhhu Г vgggggg Д 6aaaavh Е vgguggv Ё avguggv Ж lle4ell З eh161he И hhjlphh Й 4hjlphh К hikokih Л 799999h М hrllhhh Н hhhvhhh О ehhhhhe П vhhhhhh Р uhhuggg С ehggghe Т v444444 У hhhf1he Ф 4elle44 Х hha4ahh Ц iiiiiv1 Ч hhhf111 Ш llllllv Щ llllv11 Ъ o88e99e Ы hhhpllp Ь ggguhhu Э eh171he Ю illtlli Я fhhf59h " +
             "0 ehjlphe 1 4c4444e 2 eh1248v 3 eh161he 4 26aiv22 5 vgu11he 6 68guhhe 7 v124444 8 ehhehhe 9 ehhf12c A ehhvhhh B uhhuhhu C ehggghe D uhhhhhu E vgguggv F vgguggg G ehgnhhe H hhhvhhh I e44444e J 72222ic K hikokih L ggggggv M hrllhhh N hhpljhh O ehhhhhe P uhhuggg Q ehhhlid R uhhukih S fgge11u T v444444 U hhhhhhe V hhhhha4 W hhhllla X hha4ahh Y hha4444 Z v1248gv . 00000cc - 000e000 : 0cc0cc0 / 1122448 < 0248420 , 00000c8");
@@ -148,19 +148,19 @@ namespace PacketsPlease.Scene
         public static double Min(double a, double b, double c, double d) => Math.Min(Math.Min(a, b), Math.Min(c, d));
         public static string Str(double v) => ((int)v).ToString();
 
-        /// <summary>Повторяемый шум: одно зерно всегда даёт один рисунок.</summary>
+        /// <summary>Repeatable noise: one seed always gives one picture.</summary>
         public static Func<double> Noise(int seed)
         {
             long value = seed;
             return () => (value = value * 16807 % 2147483647) / 2147483647.0;
         }
 
-        // ---------- готовые рисунки ----------
+        // ---------- finished pictures ----------
 
         const int Kept = 160;
         static readonly Dictionary<string, object> Ready = new Dictionary<string, object>();
 
-        /// <summary>Рисунок считается один раз. Когда их накопится много, старые забываются.</summary>
+        /// <summary>A picture is computed once. When there are many, the old ones are forgotten.</summary>
         public static T Memo<T>(string key, Func<T> make)
         {
             lock (Ready)
@@ -185,7 +185,7 @@ namespace PacketsPlease.Scene
 
         static int Color(string hex) => unchecked((int)0xFF000000) | Convert.ToInt32(hex, 16);
 
-        /// <summary>Краски лица и одежды одного посетителя.</summary>
+        /// <summary>Colours of the face and clothes of one visitor.</summary>
         public static int[] Person(int who) => Draw.Memo("tone" + who, () =>
         {
             var f = Art.Folk[who];
@@ -200,7 +200,7 @@ namespace PacketsPlease.Scene
             return colors;
         });
 
-        /// <summary>Паспорт в цветах страны посетителя.</summary>
+        /// <summary>A passport in the colours of the visitor's country.</summary>
         public static int[] PassportOf(int who) => Draw.Memo("cover colours" + who, () =>
         {
             var l = Art.LandOf(who);

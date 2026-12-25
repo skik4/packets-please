@@ -10,7 +10,7 @@ namespace PacketsPlease.Tests
 {
     static class ControllerTests
     {
-        /// <summary>Программа целиком, только без настоящих winws2, сети и GitHub.</summary>
+        /// <summary>The whole program, only without the real winws2, network and GitHub.</summary>
         sealed class World : IDisposable
         {
             public readonly FakeEngine Engine = new FakeEngine();
@@ -20,7 +20,7 @@ namespace PacketsPlease.Tests
             public readonly ConcurrentQueue<Mode> Modes = new ConcurrentQueue<Mode>();
             public readonly ConcurrentQueue<string> Papers = new ConcurrentQueue<string>();
             public readonly string Root = Temp.Folder("app");
-            public string Network = "дом", Said;
+            public string Network = "home", Said;
 
             static World() => Screen.Override = () => false;
 
@@ -34,14 +34,14 @@ namespace PacketsPlease.Tests
                 App.Noticed += (n, t) => { Said = t; Notices.Enqueue(n); };
                 App.Changed += () => { var m = App.State.Mode; if (Modes.Count == 0 || Modes.Last() != m) Modes.Enqueue(m); };
                 App.PaperLaid += (s, i, n) => Papers.Enqueue(s.Name + " " + i + "/" + n);
-                App.PaperJudged += fits => Papers.Enqueue(fits ? "да" : "нет");
+                App.PaperJudged += fits => Papers.Enqueue(fits ? "yes" : "no");
             }
 
             public Snapshot State => App.State;
             public void Dispose() => App.Dispose();
         }
 
-        [Test("первое включение: подбор до первой подошедшей стратегии")]
+        [Test("first turn-on: search until the first strategy that fits")]
         public static async Task First()
         {
             using (var w = new World())
@@ -52,17 +52,17 @@ namespace PacketsPlease.Tests
                 Check.Same(Mode.On, w.State.Mode);
                 Check.Same("ALT2", w.State.Strategy);
                 Check.Same("ALT2", w.Engine.Now);
-                Check.List(w.Papers, "general 1/4", "нет", "ALT 2/4", "нет", "ALT2 3/4", "да");
-                Check.List(w.App.Settings.Known("дом"), "ALT2");
-                Check.That(w.App.Settings.WasOn, "не запомнено, что включено");
+                Check.List(w.Papers, "general 1/4", "no", "ALT 2/4", "no", "ALT2 3/4", "yes");
+                Check.List(w.App.Settings.Known("home"), "ALT2");
+                Check.That(w.App.Settings.WasOn, "did not remember that it is on");
                 Check.List(w.Modes.Select(m => m.ToString()), "Checking", "Searching", "On");
             }
         }
 
-        [Test("второе включение: сразу известная стратегия, без подбора")]
+        [Test("second turn-on: the known strategy at once, no search")]
         public static async Task Known()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT10")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT10")))
             {
                 w.Probe.Works["ALT10"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -71,14 +71,14 @@ namespace PacketsPlease.Tests
                 await w.App.TurnOff();
                 Check.Same(Mode.Off, w.State.Mode);
                 Check.Same(null, w.Engine.Now);
-                Check.That(!w.App.Settings.WasOn, "осталось включённым");
+                Check.That(!w.App.Settings.WasOn, "stayed turned on");
             }
         }
 
-        [Test("известная стратегия перестала работать: подбор начинается сам")]
+        [Test("a known strategy stopped working: the search starts by itself")]
         public static async Task KnownBroken()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT10")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT10")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -87,7 +87,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("ответ есть, а скачивание обрывается: стратегия не засчитана")]
+        [Test("there is an answer but the download breaks off: the strategy does not count")]
         public static async Task Freeze()
         {
             using (var w = new World())
@@ -99,7 +99,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("ничего не подошло полностью: остаётся лучшая, состояние «проблема»")]
+        [Test("nothing fits fully: the best one stays, the state is 'problem'")]
         public static async Task Partly()
         {
             using (var w = new World())
@@ -113,7 +113,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("не подошло ничего: выключено и сказано")]
+        [Test("nothing fits at all: turned off and said so")]
         public static async Task Nothing()
         {
             using (var w = new World())
@@ -125,7 +125,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("сайты открыты и так (VPN): подбор не мучает стратегии")]
+        [Test("the sites are open anyway (VPN): the search does not run through strategies")]
         public static async Task Vpn()
         {
             using (var w = new World())
@@ -139,10 +139,10 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("нет интернета: подбор не начинается, ничего не забыто")]
+        [Test("no internet: the search does not start, nothing is forgotten")]
         public static async Task Offline()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Internet = false;
                 await w.App.Search();
@@ -151,14 +151,14 @@ namespace PacketsPlease.Tests
                 await w.App.TurnOn();
                 Check.Same(Mode.On, w.State.Mode);
                 Check.Same("нет интернета", w.State.Note);
-                Check.List(w.App.Settings.Known("дом"), "ALT");
+                Check.List(w.App.Settings.Known("home"), "ALT");
             }
         }
 
-        [Test("«Попробовать другую»: следующая по списку, прежняя последней")]
+        [Test("'Try another': the next one in the list, the previous one last")]
         public static async Task Another()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 foreach (var n in new[] { "general", "ALT", "ALT2", "ALT10" }) w.Probe.Works[n] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -172,45 +172,45 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("нерекомендуемые стратегии пробуются последними")]
+        [Test("not recommended strategies are tried last")]
         public static void Order()
         {
             var all = new[] { new Strategy("a", "", false), new Strategy("bad", "", true), new Strategy("b", "", false), new Strategy("c", "", false) };
-            Check.List(StrategySearch.Order(all, new[] { "c", "нет такой" }).Select(s => s.Name), "c", "a", "b", "bad");
+            Check.List(StrategySearch.Order(all, new[] { "c", "no such one" }).Select(s => s.Name), "c", "a", "b", "bad");
             Check.List(StrategySearch.Order(all, new string[0], "b").Select(s => s.Name), "c", "bad", "a", "b");
         }
 
-        [Test("стратегия не запускается: подбор идёт дальше")]
+        [Test("a strategy does not start: the search goes on")]
         public static async Task Crashing()
         {
             using (var w = new World())
             {
-                w.Engine.Fails = n => n == "general" ? new CoreException("нет") : null;
+                w.Engine.Fails = n => n == "general" ? new CoreException("no") : null;
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.Search();
                 Check.Same("ALT", w.State.Strategy);
             }
         }
 
-        [Test("выключение посреди подбора: всё остановлено, новых запусков нет")]
+        [Test("turning off in the middle of a search: everything stops, no new starts")]
         public static async Task StopInside()
         {
             using (var w = new World())
             {
                 w.Probe.Delay = TimeSpan.FromMilliseconds(60);
                 var search = w.App.Search();
-                await Check.Until(() => w.Engine.Started.Count >= 2, "второй запуск");
+                await Check.Until(() => w.Engine.Started.Count >= 2, "the second start");
                 await w.App.TurnOff();
                 await search;
                 var count = w.Engine.Started.Count;
                 await Task.Delay(200);
-                Check.Same(count, w.Engine.Started.Count, "запусков");
+                Check.Same(count, w.Engine.Started.Count, "starts");
                 Check.Same(null, w.Engine.Now);
                 Check.Same(Mode.Off, w.State.Mode);
             }
         }
 
-        [Test("сотня беспорядочных нажатий: побеждает последнее")]
+        [Test("a hundred random presses: the last one wins")]
         public static async Task Mash()
         {
             using (var w = new World())
@@ -240,10 +240,10 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("одна случайная неудача не считается поломкой")]
+        [Test("one accidental failure does not count as broken")]
         public static async Task Blip()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -251,15 +251,15 @@ namespace PacketsPlease.Tests
                 w.Probe.Script = n => n <= from + 2 ? "" : null;
                 await w.App.CheckHealth();
                 Check.Same(Mode.On, w.State.Mode);
-                Check.Same(0, w.Notices.Count, "уведомлений");
+                Check.Same(0, w.Notices.Count, "notices");
                 Check.List(w.Engine.Started, "ALT");
             }
         }
 
-        [Test("всё закрылось: другая стратегия находится сама")]
+        [Test("everything got blocked: another strategy is found automatically")]
         public static async Task Fix()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -268,15 +268,15 @@ namespace PacketsPlease.Tests
                 await w.App.CheckHealth();
                 Check.Same("ALT10", w.State.Strategy);
                 Check.List(w.Notices.Select(n => n.ToString()), "Fixed");
-                Check.List(w.App.Settings.Known("дом"), "ALT10");
+                Check.List(w.App.Settings.Known("home"), "ALT10");
             }
         }
 
-        [Test("программа сама сменила или перезапустила стратегию, а открыто не всё: говорит об этом один раз")]
+        [Test("the program changed or restarted a strategy by itself and not everything is open: it says so once")]
         public static async Task PartlyFixed()
         {
-            // автопочинка нашла только частично рабочую
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            // auto-repair found only a partly working one
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -288,35 +288,35 @@ namespace PacketsPlease.Tests
                 Check.List(w.Notices.Select(n => n.ToString()), "Broke");
                 Check.Same("Стратегия ALT перестала работать, теперь ALT2, но YouTube не открывается.", w.Said);
             }
-            // сменилась сеть
-            using (var w = new World(prepare: s => { s.Remember("дом", "ALT"); s.Remember("работа", "ALT2"); }))
+            // the network changed
+            using (var w = new World(prepare: s => { s.Remember("home", "ALT"); s.Remember("work", "ALT2"); }))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 w.Probe.Works["ALT2"] = "y";
                 await w.App.TurnOn();
-                w.Network = "работа";
+                w.Network = "work";
                 await w.App.CheckHealth();
                 await w.App.CheckHealth();
                 Check.List(w.Notices.Select(n => n.ToString()), "Broke");
                 Check.Same("Сеть сменилась, включена ALT2, но Discord не открывается.", w.Said);
             }
-            // winws2 упал и поднялся
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            // winws2 crashed and came back
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
                 w.Probe.Works["ALT"] = "y";
                 w.Engine.Crash();
-                await Check.Until(() => w.Notices.Count == 1, "сообщение после перезапуска");
+                await Check.Until(() => w.Notices.Count == 1, "the message after a restart");
                 Check.Same("Обход перезапущен, но Discord не открывается.", w.Said);
             }
         }
 
-        [Test("закрылся один сайт или починка запрещена: только сообщение, одно")]
+        [Test("one site got blocked or repair is not allowed: only a message, one")]
         public static async Task Tell()
         {
             foreach (var fix in new[] { true, false })
-                using (var w = new World(prepare: s => { s.Remember("дом", "ALT"); s.AutoFix = fix; }))
+                using (var w = new World(prepare: s => { s.Remember("home", "ALT"); s.AutoFix = fix; }))
                 {
                     w.Probe.Works["ALT"] = FakeProbe.Both;
                     await w.App.TurnOn();
@@ -332,10 +332,10 @@ namespace PacketsPlease.Tests
                 }
         }
 
-        [Test("пропал интернет: стратегия не меняется")]
+        [Test("the internet is gone: the strategy does not change")]
         public static async Task Lost()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -347,36 +347,36 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("другая сеть: включается стратегия, которая в ней работала")]
+        [Test("another network: the strategy that worked there turns on")]
         public static async Task Move()
         {
-            using (var w = new World(prepare: s => { s.Remember("дом", "ALT"); s.Remember("работа", "ALT2"); }))
+            using (var w = new World(prepare: s => { s.Remember("home", "ALT"); s.Remember("work", "ALT2"); }))
             {
                 w.Probe.Works["ALT"] = w.Probe.Works["ALT2"] = FakeProbe.Both;
                 await w.App.TurnOn();
-                w.Network = "работа";
+                w.Network = "work";
                 await w.App.CheckHealth();
                 Check.Same("ALT2", w.State.Strategy);
-                w.Network = "дом";
+                w.Network = "home";
                 await w.App.CheckHealth();
                 Check.Same("ALT", w.State.Strategy);
             }
         }
 
-        [Test("winws2 упал: перезапускается")]
+        [Test("winws2 crashed: it is restarted")]
         public static async Task Restart()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
                 w.Engine.Crash();
-                await Check.Until(() => w.Engine.Started.Count == 2 && w.State.Mode == Mode.On, "перезапуск");
+                await Check.Until(() => w.Engine.Started.Count == 2 && w.State.Mode == Mode.On, "the restart");
                 Check.Same("ALT", w.Engine.Now);
             }
         }
 
-        [Test("ядра ещё нет: скачивается при первом включении")]
+        [Test("no core yet: it is downloaded at the first turn-on")]
         public static async Task Fresh()
         {
             using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")))
@@ -390,7 +390,7 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("ядра нет и GitHub молчит: понятный отказ")]
+        [Test("no core and GitHub is silent: a clear refusal")]
         public static async Task NoHub()
         {
             using (var w = new World(false))
@@ -399,19 +399,19 @@ namespace PacketsPlease.Tests
                 Check.Same(Mode.Off, w.State.Mode);
                 Check.Same(null, w.State.Download);
                 Check.List(w.Notices.Select(n => n.ToString()), "CoreFailed");
-                Check.That(!await w.App.LookForUpdate(), "обновление «проверено»");
+                Check.That(!await w.App.LookForUpdate(), "the update counts as 'checked'");
             }
         }
 
-        [Test("обновление ядра на ходу: та же стратегия, новая папка, старая хранится")]
+        [Test("a core update on the go: the same strategy, a new folder, the old one is kept")]
         public static async Task Update()
         {
             using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")))
-            using (var w = new World(true, hub, s => s.Remember("дом", "ALT")))
+            using (var w = new World(true, hub, s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
-                Check.That(await w.App.LookForUpdate(), "не проверено");
+                Check.That(await w.App.LookForUpdate(), "not checked");
                 Check.Same("2.0.1", w.State.Update?.Version);
                 await w.App.UpdateCore();
                 Check.Same("2.0.1", w.State.Core);
@@ -425,11 +425,11 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("с новым ядром стало хуже: возвращается прежнее")]
+        [Test("things got worse with the new core: the previous one comes back")]
         public static async Task Rollback()
         {
             using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")))
-            using (var w = new World(true, hub, s => s.Remember("дом", "ALT")))
+            using (var w = new World(true, hub, s => s.Remember("home", "ALT")))
             {
                 w.Probe.Script = n => w.Engine.LastCore?.Version == "2.0.1" ? "" : FakeProbe.Both;
                 await w.App.TurnOn();
@@ -442,11 +442,11 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("загрузка обновления оборвалась: обход продолжает работать")]
+        [Test("the update download broke off: the bypass keeps working")]
         public static async Task UpdateCut()
         {
             using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")) { Cut = true })
-            using (var w = new World(true, hub, s => s.Remember("дом", "ALT")))
+            using (var w = new World(true, hub, s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.TurnOn();
@@ -459,10 +459,10 @@ namespace PacketsPlease.Tests
             }
         }
 
-        [Test("после смены доменов обход перезапускается, выключенный не трогается")]
+        [Test("the bypass restarts after a change of domains, a turned off one is left alone")]
         public static async Task Apply()
         {
-            using (var w = new World(prepare: s => s.Remember("дом", "ALT")))
+            using (var w = new World(prepare: s => s.Remember("home", "ALT")))
             {
                 w.Probe.Works["ALT"] = FakeProbe.Both;
                 await w.App.Restart();

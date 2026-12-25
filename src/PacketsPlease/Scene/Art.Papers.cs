@@ -4,10 +4,10 @@ using static PacketsPlease.Scene.Draw;
 
 namespace PacketsPlease.Scene
 {
-    /// <summary>Паспорта, бумаги и стол дежурного.</summary>
+    /// <summary>Passports, papers and the officer's desk.</summary>
     static partial class Art
     {
-        /// <summary>оттиск печати: рамка и слово с потёртостями и лёгким наклоном</summary>
+        /// <summary>a stamp impression: a frame and a word, worn and slightly tilted</summary>
         public static void StampInk(Layer p, string word, double cx, double cy, char c, double slope, char clear = '\0')
         {
             double w = word.Length * 5.5 - 0.5, hw = w / 2 + 3.5;
@@ -41,7 +41,7 @@ namespace PacketsPlease.Scene
         public static void Dashed(Layer p, double x, double y, double w, double h, char c) => p.Area(x, y, w, h, (u, v) => (u < x + 0.5 || u >= x + w - 0.5 || v < y + 0.5 || v >= y + h - 0.5) && (u + v) % 2 < 1 ? c
             : '\0');
 
-        /// <summary>фото: тот же человек, что стоит у окна, вдвое мельче</summary>
+        /// <summary>the photo: the same person who stands at the window, half the size</summary>
         public static char[][] PageArt(int id, int side, int k, string ink = "")
         {
             return Memo(string.Join(",", "page", id, side, k, ink), () =>
@@ -50,7 +50,7 @@ namespace PacketsPlease.Scene
                 Func<double> rnd = Noise(101 + k * 53 + (id == Visa ? 9 : id) * 17 + side * 7);
                 int l = Home[k], net = l % 3;
                 Folk f = Folk[k];
-                // бумага с защитной сеткой своей страны и тенью у корешка
+                // paper with the security pattern of its country and a shadow by the spine
                 p.Area(0, 0, Pw, Ph, (x, y) =>
                 {
                     double e = side != 0 ? x : Pw - 0.5 - x;
@@ -110,7 +110,7 @@ namespace PacketsPlease.Scene
                     p.Word(f.Year + "<" + (k * 7919 + 10243) + "<<<0", 5, 78, 's', 0.5, 6);
                     return p.Grid;
                 }
-                // страницы для проверки: на каждой свои штампы, отметки и наклейки
+                // pages to check: each has its own stamps, marks and stickers
                 string c = "uvwy";
                 int q = id * 2 + side;
                 if (q == 0)
@@ -166,7 +166,7 @@ namespace PacketsPlease.Scene
             });
         }
 
-        /// <summary>старые штампы в паспорте: круг, рамка, треугольник, овал</summary>
+        /// <summary>old stamps in the passport: circle, frame, triangle, oval</summary>
         public static void OldStamp(Layer p, int kind, double cx, double cy, char c)
         {
             bool gone(double x, double y) => Sin(x * 1.7 + cy) * Sin(y * 1.3 + x * 0.4) > 0.84;
@@ -226,7 +226,7 @@ namespace PacketsPlease.Scene
             }
         }
 
-        /// <summary>виза-наклейка: цветная полоса, узор и маленькое фото</summary>
+        /// <summary>a visa sticker: a coloured band, a pattern and a small photo</summary>
         public static void Sticker(Layer p, double x, double y, char c, Func<double> rnd, int k)
         {
             p.Rect(x + 0.5, y + 0.5, 52, 32, 's');
@@ -249,7 +249,7 @@ namespace PacketsPlease.Scene
             p.Text(x + 3, y + 26, 45, 't', rnd);
         }
 
-        /// <summary>знаки стран: звезда, волны, горы, маяк, солнце, лист</summary>
+        /// <summary>country emblems: star, waves, mountains, lighthouse, sun, leaf</summary>
         public static void Emblem(Layer p, int l, double cx, double cy, double r, char a, char b)
         {
             p.Area(cx - r - 1, cy - r - 1, r * 2 + 2, r * 2 + 2, (x, y) =>
@@ -437,7 +437,7 @@ namespace PacketsPlease.Scene
                     title(c.N, 65, 1);
                     p.Rect(mid - 10, 76, 20, 0.5, 'g');
                 }
-                // потёртости и загнутый уголок
+                // wear and a folded corner
                 if (k % 3 == 0)
                 {
                     for (int i = 0; i < 7; i++)
@@ -464,7 +464,7 @@ namespace PacketsPlease.Scene
             return p.Grid;
         });
 
-        /// <summary>no и name — номер и имя стратегии при подборе; без них это обычная бумага посетителя k</summary>
+        /// <summary>no and name are the number and the name of a strategy during a search; without them it is an ordinary paper of visitor k</summary>
         public static char[][] PaperArt(int kind, int k, int no = 0, string name = null, string ink = null, int total = 0)
         {
             return Memo(string.Join(",", "paper", kind, k, no, name, ink, total), () =>
@@ -514,7 +514,7 @@ namespace PacketsPlease.Scene
                         p.Text(x, y + i * gap, m * (0.6 + rnd() * 0.4), q, rnd);
                     }
                 }
-                // место под номер и имя стратегии, у обычной бумаги там имя владельца
+                // the place for the number and the name of the strategy; an ordinary paper has its owner's name there
                 void owner(double x, double y, char q = '1')
                 {
                     if (!string.IsNullOrEmpty(name))
@@ -730,7 +730,7 @@ namespace PacketsPlease.Scene
                         StampInk(p, ink, R, 17, 'R', -0.05, a);
                     }
                 }
-                // сгибы
+                // folds
                 if (kind == 2 || kind == 0)
                 {
                     p.Area(0, Floor(h / 2), w, 0.5, (x, y, i, j) => p.Grid[j][i] == a ? b : '\0');
@@ -759,7 +759,7 @@ namespace PacketsPlease.Scene
                     }
                 }
                 p.Rect(0, 0, 1, 170, '0');
-                // лоток
+                // tray
                 p.Rect(1, 0, 132, 36, '0');
                 p.Rect(3, 1, 128, 2, '1');
                 p.Rect(0, 0, 2, 38, '6');
@@ -777,7 +777,7 @@ namespace PacketsPlease.Scene
                 {
                     bolt(x, 35.3);
                 }
-                // правая стенка с планшетом
+                // the right wall with a clipboard
                 p.Rect(134, 0, 86, 170, '1');
                 p.Rect(134, 0, 0.5, 170, '5');
                 p.Rect(134.5, 0, 1, 170, '0');

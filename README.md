@@ -1,103 +1,106 @@
 # Packets, Please
 
-Маленькое окно для обхода блокировок YouTube и Discord. Внутри работает готовая сборка [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) от Flowseal, начиная с версии 2.0. Программа сама её скачивает, запускает, подбирает стратегию и обновляет.
+A small Windows window that gets YouTube and Discord past blocking. It runs the ready-made [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) build by Flowseal, version 2.0 and newer: the program downloads it, starts it, finds a working strategy and keeps it up to date.
 
-![Окно программы: пропускной пункт, обход включён](docs/window.png)
+![The program window: a checkpoint booth with the bypass turned on](docs/window.png)
 
-Один файл `PacketsPlease.exe`, меньше мегабайта. Windows 10 и 11, 64 бита. Ничего доустанавливать не нужно.
+One file, `PacketsPlease.exe`, less than a megabyte. Windows 10 and 11, 64-bit. Nothing else to install. The interface is in Russian.
 
-## Как пользоваться
+## How to use
 
-1. Скачайте `PacketsPlease.exe` со страницы [выпусков](https://github.com/skik4/packets-please/releases) и запустите. Windows спросит разрешение администратора: без него драйвер WinDivert не загрузится.
-2. Программа скопирует себя в `Program Files\PacketsPlease`, сделает ярлык в «Пуске» и откроет окно.
-3. Нажмите «Пропустить». В первый раз скачается ядро и начнётся подбор стратегии, дальше обход включается сразу.
+1. Download `PacketsPlease.exe` from the [releases](https://github.com/skik4/packets-please/releases) page and run it. Windows will ask for administrator rights: the WinDivert driver cannot be loaded without them.
+2. The program copies itself to `Program Files\PacketsPlease`, adds a Start menu shortcut and opens its window.
+3. Press «Пропустить» (let through). The first time it downloads the core and searches for a strategy; after that the bypass turns on at once.
 
-Подписи у файла нет, поэтому SmartScreen может предупредить о неизвестном издателе.
+The file is not signed, so SmartScreen may warn about an unknown publisher.
 
-| Кнопка | Что делает |
+| Button | What it does |
 | --- | --- |
-| Пропустить | Включает обход. Если стратегия для этой сети ещё не известна, подбирает её |
-| Закрыть | Выключает обход |
-| Подобрать стратегию | Проверяет стратегии по очереди до первой рабочей |
-| Попробовать другую | Проверка довольна, а видео тормозит или в Discord нет звука: берёт следующую стратегию |
-| Мои домены | Сайты, которые тоже нужно пропускать |
-| Настройки | Автозапуск, автопочинка, обход для игр, режим YouTube, обновления, журнал, удаление |
+| Пропустить (let through) | Turns the bypass on. Searches for a strategy if none is known for this network yet |
+| Закрыть (close) | Turns the bypass off |
+| Подобрать стратегию (find a strategy) | Checks strategies one by one until the first that works |
+| Попробовать другую (try another) | The check is happy, but the video stutters or Discord has no sound: takes the next strategy |
+| Мои домены (my domains) | Your own sites that should be let through as well |
+| Настройки (settings) | Autostart, auto-repair, closing to the tray, game filter, YouTube mode, updates, log, removal |
 
-Крестик прячет окно в трей, обход продолжает работать. Выход есть в меню значка.
+The close button hides the window to the tray and the bypass keeps working. Clear «Закрывать в трей» in the settings and the close button will turn the bypass off and exit the program instead. The tray menu always has an exit item.
 
-## Что программа делает сама
+## What the program does by itself
 
-- Помнит, какая стратегия работала в какой сети.
-- Проверяет сайты после включения, смены сети, выхода из сна и раз в 10 минут. Поломкой считает только три неудачи подряд.
-- Если перестало открываться всё, ищет новую стратегию. Это можно выключить. Во время полноэкранных игр не вмешивается.
-- Проверяет новые выпуски ядра раз в 3 часа. Ставит их только по вашей кнопке, сверяет контрольную сумму и возвращает прежнее ядро, если с новым стало хуже.
-- Если уже запущен другой обход, спрашивает, остановить ли его.
+- Remembers which strategy worked in which network.
+- Checks the sites after turning on, after a network change, after sleep and every 10 minutes. Only three failures in a row count as broken.
+- Searches for a new strategy if nothing opens any more. This can be turned off. It does not interfere during full-screen games.
+- Offers to stop another bypass tool if one is already running.
 
-## Чего она не может проверить
+## When the bypass is running
 
-Голос в Discord и настоящую скорость видео. Для этого есть кнопка «Попробовать другую».
+The bypass is a separate process, `winws2.exe`, and it runs only while the booth is open. Turning the bypass off, exiting the program or killing it ends that process. The WinDivert driver is unloaded too, unless another program is using it or it was loaded from another folder.
 
-## Где что лежит
+## What it cannot check
+
+Discord voice and real video speed. That is what «Попробовать другую» is for.
+
+## Where things are
 
 ```
 C:\Program Files\PacketsPlease\
   PacketsPlease.exe
-  core\2.0.0\          сборка Flowseal, каждая версия в своей папке
-  data\settings.json   настройки
-  data\log.txt         журнал
+  core\2.0.0\          the Flowseal build, each version in its own folder
+  data\settings.json   settings
+  data\log.txt         log
 ```
 
-Удаляется из настроек программы или из списка приложений Windows. Вместе с ней исчезают ядро, настройки, ярлык и автозапуск.
+Remove the program from its settings or from the Windows list of apps. The core, settings, shortcut and autostart go with it.
 
-## Обновления
+## Updates
 
-Программа спрашивает GitHub через минуту после запуска, потом каждые три часа и после сна. Когда выходит новое, в кабинке появляется телеграмма с кнопкой «Обновить»; без нажатия ничего не ставится.
+The program asks GitHub a minute after it starts, then every three hours and after sleep. When something new is out, a telegram with an update button appears in the booth; nothing is installed without a click.
 
-- **Ядро** берётся из выпусков Flowseal. Если с новым стало хуже, возвращается прежнее.
-- **Сама программа** берётся из выпусков этого репозитория. Файл сверяется с размером, контрольной суммой GitHub и номером версии. Если новая версия не запустилась, возвращается прежняя.
+- **The core** comes from Flowseal's releases. If things get worse with a new one, the previous one comes back.
+- **The program itself** comes from the releases of this repository. The file is checked against its size, GitHub's checksum and the version number. If the new version does not start, the previous one comes back.
 
-### Как выпустить новую версию
+### Releasing a new version
 
-1. Поднять `<Version>` в `src\PacketsPlease\PacketsPlease.csproj`.
-2. Собрать: `.\build.cmd`.
-3. Создать на GitHub выпуск с меткой `v` и той же версией, например `v0.2.0`, и приложить `dist\PacketsPlease.exe`.
+1. Raise `<Version>` in `src\PacketsPlease\PacketsPlease.csproj`.
+2. Build: `.\build.cmd`.
+3. Create a GitHub release tagged `v` plus the same version, for example `v0.2.0`, and attach `dist\PacketsPlease.exe`.
 
-Метка должна совпадать с версией внутри файла, а галочка «pre-release» должна быть снята, иначе программа такой выпуск не предложит.
+The tag must match the version inside the file and "pre-release" must be off, otherwise the program will not offer the release.
 
-## Сборка и проверки
+## Building and testing
 
-Нужен .NET SDK 8 или новее.
+You need the .NET SDK 8 or newer.
 
 ```powershell
 .\build.cmd
 ```
 
-Синтетические проверки ничего не меняют в системе:
+The synthetic tests change nothing in the system:
 
 ```powershell
 dotnet run --project tests\PacketsPlease.Tests -c Release
 ```
 
-Реальные проверки запускаются в консоли администратора. Они скачивают ядро, запускают каждую стратегию против поддельной блокировки, ставят программу и удаляют её. Поддельная блокировка видит только соединения самой проверки, поэтому всё работает и при включённом VPN:
+The real tests run in an administrator console. They download the core, start every strategy against fake blocking, install the program and remove it. The fake blocking sees only the connections of the test itself, so everything works with a VPN turned on:
 
 ```powershell
 dotnet run --project tests\PacketsPlease.Tests -c Release -- real report=report.txt
 ```
 
-Отдельная проверка настоящей мышью сама двигает курсор пару секунд, поэтому запускается только по имени:
+A separate test with the real mouse moves the cursor by itself for a couple of seconds, so it runs only by name:
 
 ```powershell
 dotnet run --project tests\PacketsPlease.Tests -c Release -- only=MouseTests
 ```
 
-Рисунки сцены в `src\PacketsPlease\Scene\Art.*.cs` получены из прототипа окна. Тест `SceneTests` сверяет их с ним точка в точку.
+The pictures of the scene in `src\PacketsPlease\Scene\Art.*.cs` come from the prototype of the window. `SceneTests` compares them with it dot by dot.
 
-## Чужая работа
+## Credits
 
-Это самостоятельный любительский проект. Он не связан ни с Flowseal, ни с игрой Papers, Please и её автором: настроение окна навеяно игрой, но всё нарисовано заново.
+This is an independent hobby project. It is not affiliated with Flowseal or with the game Papers, Please and its author: the mood of the window is inspired by the game, but everything is drawn from scratch.
 
-Обход сделан в [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) и [zapret2](https://github.com/bol-van/zapret2), перехват пакетов — в [WinDivert](https://github.com/basil00/WinDivert). Шрифт — Handjet. Лицензии лежат в [THIRD-PARTY.txt](THIRD-PARTY.txt).
+The bypass itself is made by [zapret-discord-youtube](https://github.com/Flowseal/zapret-discord-youtube) and [zapret2](https://github.com/bol-van/zapret2), packet capture by [WinDivert](https://github.com/basil00/WinDivert). The font is Handjet. The licenses are in [THIRD-PARTY.txt](THIRD-PARTY.txt).
 
-## Лицензия
+## License
 
-Код программы распространяется по лицензии [MIT](LICENSE). У шрифта, WinDivert и сборки Flowseal свои лицензии, они перечислены в [THIRD-PARTY.txt](THIRD-PARTY.txt).
+The code of the program is under the [MIT](LICENSE) license. The font, WinDivert and the Flowseal build have their own licenses, listed in [THIRD-PARTY.txt](THIRD-PARTY.txt).
