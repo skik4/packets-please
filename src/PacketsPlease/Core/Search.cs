@@ -54,7 +54,7 @@ namespace PacketsPlease.Core
         public async Task<SearchResult> RunAsync(CoreFolder core, IReadOnlyList<Strategy> order, CancellationToken cancel)
         {
             await engine.StopAsync().ConfigureAwait(false);
-            var bare = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
+            var bare = await probe.CheckAsync(Look.Full, cancel).ConfigureAwait(false);
             Log.Write("Без обхода: " + bare);
             if (bare.All) return new SearchResult { End = SearchEnd.NotNeeded, Report = bare };
             if (bare.None && !await probe.InternetAsync(cancel).ConfigureAwait(false)) return new SearchResult { End = SearchEnd.NoInternet, Report = bare };
@@ -90,9 +90,9 @@ namespace PacketsPlease.Core
                 Log.Write(strategy.Name + ": " + e.Message);
                 return new SiteReport();
             }
-            var quick = await probe.CheckAsync(false, cancel).ConfigureAwait(false);
+            var quick = await probe.CheckAsync(Look.Quick, cancel).ConfigureAwait(false);
             // the quick check drops the clearly bad ones, the download decides
-            return quick.None ? quick : await probe.CheckAsync(true, cancel).ConfigureAwait(false);
+            return quick.None ? quick : await probe.CheckAsync(Look.Full, cancel).ConfigureAwait(false);
         }
     }
 }

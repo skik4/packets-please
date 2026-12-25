@@ -198,9 +198,7 @@ namespace PacketsPlease.Core
             Settings.Strategy = strategy.Name;
             Set(s => { s.Mode = Mode.Checking; s.Strategy = strategy.Name; });
             await engine.StartAsync(Core, strategy, cancel).ConfigureAwait(false);
-            var report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
-            // the first attempt may hit a connection that is not warmed up yet
-            if (!report.All) report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
+            var report = await probe.CheckAsync(Look.Patient, cancel).ConfigureAwait(false);
             Log.Write("Проверка " + strategy.Name + ": " + report);
             if (report.None && searchIfFails && await probe.InternetAsync(cancel).ConfigureAwait(false))
             {
@@ -305,7 +303,8 @@ namespace PacketsPlease.Core
                 for (var i = 0; i < 3; i++)
                 {
                     if (i > 0) await Task.Delay(Retry, cancel).ConfigureAwait(false);
-                    report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
+                    report = await probe.CheckAsync(Look.Patient, cancel).ConfigureAwait(false);
+                    Log.Write("Плановая проверка " + State.Strategy + ": " + report);
                     if (report.All) break;
                 }
                 if (report.None && !await probe.InternetAsync(cancel).ConfigureAwait(false))
@@ -326,17 +325,18 @@ namespace PacketsPlease.Core
                     return;
                 }
                 Set(s => { s.Mode = report.All ? Mode.On : Mode.Problem; s.CheckedAt = DateTime.Now; s.Note = ""; Show(s, report); });
-                if (before == Mode.On) TellIfShut("", " Можно подобрать другую стратегию.");
+                // no check sees exactly what the browser sees, so this is a report, not an order to change the strategy
+                if (before == Mode.On && !report.All) Noticed?.Invoke(Notice.Broke, "Проверка не может открыть " + (report.None ? "YouTube и Discord" : report.YouTubeOpen ? "Discord" : "YouTube") + ". Если у вас всё работает, ничего не меняйте, иначе подберите другую стратегию.");
             });
         }
 
         /// <summary>The program changed or checked something by itself and not everything is open: the person would not know otherwise.</summary>
-        void TellIfShut(string before, string after = "")
+        void TellIfShut(string before)
         {
             var now = State;
             if (now.Mode != Mode.Problem) return;
             var shut = now.YouTube != SiteState.Open && now.Discord != SiteState.Open ? "YouTube и Discord не открываются" : now.YouTube == SiteState.Open ? "Discord не открывается" : "YouTube не открывается";
-            Noticed?.Invoke(Notice.Broke, before + shut + "." + after);
+            Noticed?.Invoke(Notice.Broke, before + shut + ".");
         }
 
         void OnDied(string reason)
@@ -459,8 +459,7 @@ namespace PacketsPlease.Core
                 try
                 {
                     await engine.StartAsync(Core, strategy, cancel).ConfigureAwait(false);
-                    report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
-                    if (!report.All) report = await probe.CheckAsync(true, cancel).ConfigureAwait(false);
+                    report = await probe.CheckAsync(Look.Patient, cancel).ConfigureAwait(false);
                 }
                 catch (CoreException e) { Log.Write("Новое ядро не запустилось: " + e.Message); report = new SiteReport(); }
 

@@ -48,7 +48,7 @@ namespace PacketsPlease.Tests
                 Probe.Trace = t => Suite.Line("           " + t);
                 Check.That(await probe.InternetAsync(CancellationToken.None).ConfigureAwait(false), "connections do not go around the VPN: most likely it is set to send all traffic into the tunnel, then real blocking can be tested only without the VPN");
                 Probe.Trace = t => Suite.Line("           " + t);
-                var bare = await probe.CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
+                var bare = await probe.CheckAsync(Look.Full, CancellationToken.None).ConfigureAwait(false);
                 Suite.Line("         without a bypass: " + bare);
                 Probe.Trace = null;
                 RealEngineTests.NeedAdmin();

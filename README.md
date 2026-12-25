@@ -28,7 +28,7 @@ The close button hides the window to the tray and the bypass keeps working. Clea
 ## What the program does by itself
 
 - Remembers which strategy worked in which network.
-- Checks the sites after turning on, after a network change, after sleep and every 10 minutes. Only three failures in a row count as broken.
+- Checks the sites after turning on, after a network change, after sleep and every 10 minutes. Like a browser, the check tries several servers and QUIC before it calls a site closed, and only three failures in a row count as broken.
 - Searches for a new strategy if nothing opens any more. This can be turned off. It does not interfere during full-screen games.
 - Offers to stop another bypass tool if one is already running.
 

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -27,13 +29,25 @@ namespace PacketsPlease.Core
         public int Score => Sites * 100 + Addresses;
         /// <summary>Which addresses did not answer: for the log.</summary>
         public string Failed = "";
-        public override string ToString() => "YouTube: " + YouTube + ", Discord: " + Discord + (Failed == "" ? "" : " (" + Failed + ")");
+        /// <summary>What was tried for the addresses that did not open at once: for the log.</summary>
+        public string Details = "";
+        public override string ToString() => "YouTube: " + YouTube + ", Discord: " + Discord + (Failed == "" ? "" : " (" + Failed + ")") + (Details == "" ? "" : "; подробно: " + Details);
+    }
+
+    /// <summary>How hard to try.</summary>
+    enum Look
+    {
+        /// <summary>One connection per address, only open the page: drops the clearly bad strategies.</summary>
+        Quick,
+        /// <summary>Download a part of the page too, because blocking can start after the first kilobytes, and try other servers of a silent site. Only over TCP: this decides which strategy to choose.</summary>
+        Full,
+        /// <summary>The same, plus QUIC and more time: everything a browser tries before it gives up. Watches over a strategy that is already chosen: here a false alarm is worse than a slow answer.</summary>
+        Patient
     }
 
     interface IProbe
     {
-        /// <param name="deep">Not only open the page but also download a part of it: blocking can start after the first kilobytes.</param>
-        Task<SiteReport> CheckAsync(bool deep, CancellationToken cancel);
+        Task<SiteReport> CheckAsync(Look look, CancellationToken cancel);
         Task<bool> InternetAsync(CancellationToken cancel);
     }
 
@@ -62,21 +76,96 @@ namespace PacketsPlease.Core
         /// <summary>The real tests prepare the socket here before it connects.</summary>
         internal static Action<Socket> Prepare;
 
-        public TimeSpan Quick = TimeSpan.FromSeconds(3.5), Deep = TimeSpan.FromSeconds(8);
+        public TimeSpan Quick = TimeSpan.FromSeconds(3.5), Deep = TimeSpan.FromSeconds(8), Long = TimeSpan.FromSeconds(10), Patience = TimeSpan.FromSeconds(2.5);
 
-        public async Task<SiteReport> CheckAsync(bool deep, CancellationToken cancel)
+        public async Task<SiteReport> CheckAsync(Look look, CancellationToken cancel)
         {
-            var youtube = SiteAsync(YouTube, deep, cancel);
-            var discord = SiteAsync(Discord, deep, cancel);
+            var notes = new List<string>();
+            var youtube = SiteAsync(YouTube, look, notes, cancel);
+            var discord = SiteAsync(Discord, look, notes, cancel);
             await Task.WhenAll(youtube, discord).ConfigureAwait(false);
             cancel.ThrowIfCancellationRequested();
             var all = YouTube.Concat(Discord).Zip(youtube.Result.Concat(discord.Result), (t, r) => new { t.Host, Reach = r }).ToList();
-            return new SiteReport { YouTube = youtube.Result.Max(), Discord = discord.Result.Max(), Addresses = all.Count(a => a.Reach == Reach.Open), Failed = string.Join(", ", all.Where(a => a.Reach != Reach.Open).Select(a => a.Host + " " + a.Reach)) };
+            return new SiteReport { YouTube = youtube.Result.Max(), Discord = discord.Result.Max(), Addresses = all.Count(a => a.Reach == Reach.Open), Failed = string.Join(", ", all.Where(a => a.Reach != Reach.Open).Select(a => a.Host + " " + a.Reach)), Details = string.Join("; ", notes) };
         }
 
         // a site is open only if all its addresses answered
-        Task<Reach[]> SiteAsync(Target[] targets, bool deep, CancellationToken cancel) =>
-            Task.WhenAll(targets.Select(t => TargetAsync(t, deep ? t.Bytes : 0, deep ? Deep : Quick, cancel)));
+        Task<Reach[]> SiteAsync(Target[] targets, Look look, List<string> notes, CancellationToken cancel) => Task.WhenAll(targets.Select(t =>
+            look == Look.Quick ? TargetAsync(t, 0, Quick, cancel) :
+            InsistAsync(t, look == Look.Full ? Deep : Long, Patience, note => { lock (notes) notes.Add(note); }, cancel, look == Look.Full ? null : (Func<Target, TimeSpan, Task<bool>>)Quic.OpenAsync)));
+
+        sealed class Lane
+        {
+            public string Name;
+            public TimeSpan From, To;
+            public Task<Reach> Work;
+        }
+
+        /// <summary>
+        /// A connection that went silent is not a verdict. A site has several servers, some of them may be dead,
+        /// and a dead one looks exactly like blocking: it connects and says nothing. Browsers move on to the next one and also use QUIC.
+        /// While there is no answer, two more addresses join in, and QUIC if it is given; the first success is enough.
+        /// A site that is fine still costs one connection.
+        /// </summary>
+        internal static async Task<Reach> InsistAsync(Target target, TimeSpan limit, TimeSpan patience, Action<string> note, CancellationToken cancel,
+            Func<Target, TimeSpan, Task<bool>> quic, IPAddress[] addresses = null, int port = Port, RemoteCertificateValidationCallback trust = null)
+        {
+            const int waves = 3;
+            addresses = addresses ?? await AddressesAsync(target.Host, limit, cancel).ConfigureAwait(false);
+            cancel.ThrowIfCancellationRequested();
+            if (addresses.Length == 0) { note(target.Host + ": нет адреса"); return Reach.NoAddress; }
+
+            var clock = Stopwatch.StartNew();
+            var lanes = new List<Lane>();
+            string Story() => target.Host + ": " + string.Join(", ", lanes.Select(l => l.Name + " " + (l.To == default(TimeSpan) ? "молчит" : l.Work.Result.ToString()) + " " + ((l.To == default(TimeSpan) ? clock.Elapsed : l.To) - l.From).TotalSeconds.ToString("0.0") + " с"));
+            using (var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel))
+            {
+                void Start(string name, Func<TimeSpan, Task<Reach>> work) { var from = clock.Elapsed; lanes.Add(new Lane { Name = name, From = from, Work = work(limit - from) }); }
+                async Task<Reach> OverUdp(TimeSpan left)
+                {
+                    var answer = quic(target, left);
+                    return await Task.WhenAny(answer, Task.Delay(left, stop.Token)).ConfigureAwait(false) == answer && answer.Result ? Reach.Open : Reach.NoConnection;
+                }
+
+                for (var wave = 0; wave < waves; wave++)
+                {
+                    var address = addresses[wave % addresses.Length];
+                    Start(address.ToString(), left => TargetAsync(target, target.Bytes, left, stop.Token, address, port, trust));
+                    if (wave == 1 && quic != null) Start("QUIC", OverUdp);
+                    var enough = wave < waves - 1 ? Task.Delay(patience, stop.Token) : null;
+                    while (true)
+                    {
+                        var running = lanes.Where(l => l.To == default(TimeSpan)).Select(l => (Task)l.Work).ToList();
+                        if (running.Count == 0) break;
+                        if (enough != null) running.Add(enough);
+                        var done = await Task.WhenAny(running).ConfigureAwait(false);
+                        cancel.ThrowIfCancellationRequested();
+                        if (done == enough) break;
+                        var lane = lanes.First(l => l.Work == done);
+                        lane.To = clock.Elapsed;
+                        if (lane.Work.Result != Reach.Open) continue;
+                        if (lanes.Count > 1) note(Story());
+                        stop.Cancel();
+                        return Reach.Open;
+                    }
+                }
+                note(Story());
+                return lanes.Where(l => l.Name != "QUIC").Max(l => l.Work.Result);
+            }
+        }
+
+        static async Task<IPAddress[]> AddressesAsync(string host, TimeSpan limit, CancellationToken cancel)
+        {
+            try
+            {
+                var lookup = Dns.GetHostAddressesAsync(host);
+                if (await Task.WhenAny(lookup, Task.Delay(limit, cancel)).ConfigureAwait(false) != lookup) return new IPAddress[0];
+                var all = (await lookup.ConfigureAwait(false)).Where(a => !IPAddress.IsLoopback(a) && !a.Equals(IPAddress.Any)).ToArray();
+                var four = all.Where(a => a.AddressFamily == AddressFamily.InterNetwork).ToArray();
+                return four.Length > 0 ? four : all;
+            }
+            catch (SocketException) { return new IPAddress[0]; }
+        }
 
         public async Task<bool> InternetAsync(CancellationToken cancel)
         {

@@ -84,6 +84,8 @@ namespace PacketsPlease.Tests
                 Save(window, "telegram");
                 window.Tell("Стратегия FAKE TLS AUTO ALT4 перестала работать, теперь FAKE TLS AUTO ALT2, но YouTube не открывается.");
                 Save(window, "telegram-long");
+                window.Tell("Проверка не может открыть YouTube и Discord. Если у вас всё работает, ничего не меняйте, иначе подберите другую стратегию.");
+                Save(window, "telegram-doubt");
                 window.Tell(null);
                 Pose("download", Now(Mode.Checking, false, false, s => { s.Strategy = null; s.Download = 0.45; }));
             }

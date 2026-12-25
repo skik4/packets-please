@@ -53,6 +53,7 @@ namespace PacketsPlease.Tests
                 Check.Same("ALT2", w.State.Strategy);
                 Check.Same("ALT2", w.Engine.Now);
                 Check.List(w.Papers, "general 1/4", "no", "ALT 2/4", "no", "ALT2 3/4", "yes");
+                Check.That(!w.Probe.Looks.Contains(Look.Patient), "a strategy is chosen strictly");
                 Check.List(w.App.Settings.Known("home"), "ALT2");
                 Check.That(w.App.Settings.WasOn, "did not remember that it is on");
                 Check.List(w.Modes.Select(m => m.ToString()), "Checking", "Searching", "On");
@@ -250,6 +251,7 @@ namespace PacketsPlease.Tests
                 var from = w.Probe.Checks;
                 w.Probe.Script = n => n <= from + 2 ? "" : null;
                 await w.App.CheckHealth();
+                Check.That(w.Probe.Looks.All(l => l == Look.Patient), "a chosen strategy is watched patiently");
                 Check.Same(Mode.On, w.State.Mode);
                 Check.Same(0, w.Notices.Count, "notices");
                 Check.List(w.Engine.Started, "ALT");
@@ -326,6 +328,7 @@ namespace PacketsPlease.Tests
                     Check.Same(Mode.Problem, w.State.Mode);
                     Check.List(w.Engine.Started, "ALT");
                     Check.List(w.Notices.Select(n => n.ToString()), "Broke");
+                    Check.Same("Проверка не может открыть " + (fix ? "Discord" : "YouTube и Discord") + ". Если у вас всё работает, ничего не меняйте, иначе подберите другую стратегию.", w.Said);
                     w.Probe.Works["ALT"] = FakeProbe.Both;
                     await w.App.CheckHealth();
                     Check.Same(Mode.On, w.State.Mode);

@@ -249,7 +249,7 @@ namespace PacketsPlease.Tests
                 var papers = new List<string>();
                 control.PaperLaid += (s, n, t) => papers.Add(s.Name);
                 control.Noticed += (k, t) => { said = t; Suite.Line("         said: " + t); };
-                var bare = await new Core.Probe().CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
+                var bare = await new Core.Probe().CheckAsync(Core.Look.Full, CancellationToken.None).ConfigureAwait(false);
                 Suite.Line("         blocking without a bypass: " + bare);
                 Check.That(bare.None, "the blocker did not block the sites");
                 Check.That(await new Core.Probe().InternetAsync(CancellationToken.None).ConfigureAwait(false), "the blocker affected the rest of the internet");
@@ -314,7 +314,7 @@ namespace PacketsPlease.Tests
                     foreach (Strictness level in Enum.GetValues(typeof(Strictness)))
                         using (new Blocker(folder.Bin, level))
                         {
-                            var report = await new Core.Probe().CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
+                            var report = await new Core.Probe().CheckAsync(Core.Look.Full, CancellationToken.None).ConfigureAwait(false);
                             line += (level == Strictness.Packet ? " simple: " : "   strict: ") + (report.All ? "open" : "YouTube " + (report.YouTubeOpen ? "yes" : "no") + ", Discord " + (report.DiscordOpen ? "yes" : "no"));
                             works.TryGetValue(level, out var n);
                             works[level] = n + (report.All ? 1 : 0);

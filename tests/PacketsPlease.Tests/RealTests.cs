@@ -56,12 +56,26 @@ namespace PacketsPlease.Tests
             Suite.Line("         strategies " + folder.Strategies.Count + ", mentioned files " + files.Count + ", YouTube modes: " + string.Join(", ", folder.YoutubeModes));
         }
 
+        [Test("QUIC from Windows opens the real YouTube, and a patient check sees that the sites are open")]
+        public static async Task Udp()
+        {
+            var watch = Stopwatch.StartNew();
+            // only the site itself: Windows tries a single server, and those of i.ytimg.com are sometimes dead
+            Check.That(await Quic.OpenAsync(Probe.YouTube[0], TimeSpan.FromSeconds(4)).ConfigureAwait(false), "QUIC did not open YouTube (Windows 10 cannot do it, and some networks drop UDP)");
+            Check.That(!await Quic.OpenAsync(new Target("no-such-host.invalid"), TimeSpan.FromSeconds(2)).ConfigureAwait(false), "opened a site that does not exist");
+            Suite.Line("         QUIC took " + watch.ElapsedMilliseconds + " ms");
+            watch.Restart();
+            var report = await new Probe().CheckAsync(Look.Patient, CancellationToken.None).ConfigureAwait(false);
+            Suite.Line("         patient check: " + report + ", " + watch.ElapsedMilliseconds + " ms");
+            Check.That(report.All, report.ToString());
+        }
+
         [Test("real sites: the answer comes in time")]
         public static async Task Sites()
         {
             var probe = new Probe();
             var clock = Stopwatch.StartNew();
-            var report = await probe.CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
+            var report = await probe.CheckAsync(Look.Full, CancellationToken.None).ConfigureAwait(false);
             Suite.Line("         without a bypass: " + report + ", " + clock.ElapsedMilliseconds + " ms, internet: " + await probe.InternetAsync(CancellationToken.None).ConfigureAwait(false));
             Check.That(clock.Elapsed.TotalSeconds < 30, "too long");
         }
@@ -148,7 +162,7 @@ namespace PacketsPlease.Tests
             var folder = await RealCoreTests.CoreAsync().ConfigureAwait(false);
             var probe = new Probe();
             var failed = new List<string>();
-            var bare = await probe.CheckAsync(true, CancellationToken.None).ConfigureAwait(false);
+            var bare = await probe.CheckAsync(Look.Full, CancellationToken.None).ConfigureAwait(false);
             Suite.Line("         without a bypass: " + bare);
             using (var engine = new Engine())
                 foreach (var strategy in folder.Strategies)
@@ -159,7 +173,7 @@ namespace PacketsPlease.Tests
                         await engine.StartAsync(folder, strategy, CancellationToken.None).ConfigureAwait(false);
                         var ready = clock.ElapsedMilliseconds;
                         Check.That(engine.Running && Winws().Length == 1, "winws2 is not running");
-                        var report = await probe.CheckAsync(false, CancellationToken.None).ConfigureAwait(false);
+                        var report = await probe.CheckAsync(Look.Quick, CancellationToken.None).ConfigureAwait(false);
                         await engine.StopAsync().ConfigureAwait(false);
                         Suite.Line("         " + strategy.Name.PadRight(20) + " ready in " + ready + " ms; " + report);
                         Check.That(Winws().Length == 0, "winws2 is still running after a stop");

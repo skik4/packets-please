@@ -104,8 +104,12 @@ namespace PacketsPlease.Tests
 
         public FakeProbe(FakeEngine engine) => this.engine = engine;
 
-        public async Task<SiteReport> CheckAsync(bool deep, CancellationToken cancel)
+        public readonly List<Look> Looks = new List<Look>();
+
+        public async Task<SiteReport> CheckAsync(Look look, CancellationToken cancel)
         {
+            var deep = look != Look.Quick;
+            lock (Looks) Looks.Add(look);
             if (Delay > TimeSpan.Zero) await Task.Delay(Delay, cancel).ConfigureAwait(false);
             cancel.ThrowIfCancellationRequested();
             var number = Interlocked.Increment(ref Checks);

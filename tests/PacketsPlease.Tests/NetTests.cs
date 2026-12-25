@@ -29,31 +29,50 @@ namespace PacketsPlease.Tests
         static int visits;
 
         /// <summary>Runs a server on this computer that behaves like a site or like blocking.</summary>
-        static async Task<Reach> Against(Func<TcpClient, Task> behave, int bytes = 0, bool trust = true, int limit = 1500)
+        static Task<Reach> Against(Func<TcpClient, Task> behave, int bytes = 0, bool trust = true, int limit = 1500) => Serve(behave, port =>
+            Probe.TargetAsync(new Target("test.local"), bytes, TimeSpan.FromMilliseconds(limit), CancellationToken.None, IPAddress.Loopback, port, trust ? (s, c, h, e) => true : (RemoteCertificateValidationCallback)null));
+
+        /// <summary>The same with a check that does not give up at once. The second answer is what it wrote for the log.</summary>
+        /// <param name="udp">Whether QUIC answers; null: it is not used at all, as when a strategy is chosen.</param>
+        static async Task<(Reach, string)> Insist(Func<TcpClient, Task> behave, bool? udp = false, int limit = 1500)
+        {
+            var said = "";
+            Interlocked.Exchange(ref udpVisits, 0);
+            var reach = await Serve(behave, port => Probe.InsistAsync(new Target("test.local", "/", 96 * 1024), TimeSpan.FromMilliseconds(limit), TimeSpan.FromMilliseconds(250), t => said += t, CancellationToken.None,
+                udp == null ? null : (Func<Target, TimeSpan, Task<bool>>)((t, left) => { Interlocked.Increment(ref udpVisits); return Task.FromResult(udp.Value); }),
+                new[] { IPAddress.Loopback, IPAddress.Parse("127.0.0.2") }, port, (s, c, h, e) => true));
+            return (reach, said);
+        }
+        static int udpVisits;
+
+        static async Task<Reach> Serve(Func<TcpClient, Task> behave, Func<int, Task<Reach>> ask)
         {
             Interlocked.Exchange(ref visits, 0);
-            var listener = new TcpListener(IPAddress.Loopback, 0);
+            var listener = new TcpListener(IPAddress.Any, 0);
             listener.Start();
             var serve = Task.Run(async () =>
             {
                 while (true)
                     try
                     {
-                        using (var client = await listener.AcceptTcpClientAsync())
-                        {
-                            Interlocked.Increment(ref visits);
-                            await behave(client);
-                        }
+                        var client = await listener.AcceptTcpClientAsync();
+                        Interlocked.Increment(ref visits);
+                        _ = AnswerAsync(client, behave);
                     }
-                    catch (IOException) { }
-                    catch (System.Security.Authentication.AuthenticationException) { }
                     catch (Exception e) when (e is ObjectDisposedException || e is SocketException || e is InvalidOperationException) { return; }
             });
             try
             {
-                return await Probe.TargetAsync(new Target("test.local"), bytes, TimeSpan.FromMilliseconds(limit), CancellationToken.None, IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port, trust ? (s, c, h, e) => true : (RemoteCertificateValidationCallback)null);
+                return await ask(((IPEndPoint)listener.LocalEndpoint).Port);
             }
             finally { listener.Stop(); }
+        }
+
+        static async Task AnswerAsync(TcpClient client, Func<TcpClient, Task> behave)
+        {
+            using (client)
+                try { await behave(client); }
+                catch (Exception e) when (e is IOException || e is System.Security.Authentication.AuthenticationException || e is ObjectDisposedException || e is SocketException || e is InvalidOperationException) { }
         }
 
         static Func<TcpClient, Task> Site(string head, int body, bool hang = false) => async client =>
@@ -108,6 +127,52 @@ namespace PacketsPlease.Tests
             Check.Same(2, visits, "attempts");
             Check.Same(Reach.Broken, await Against(Reset));
             Check.Same(2, visits, "attempts");
+        }
+
+        [Test("one silent server is not a verdict, another address answers: both when choosing a strategy and when watching over it")]
+        public static async Task Silent()
+        {
+            Func<TcpClient, Task> first = c => visits == 1 ? Task.Delay(1400) : Site("200 OK", 200000)(c);
+            Check.Same(Reach.Broken, await Against(first, 96 * 1024, limit: 600), "a single connection");
+            foreach (var udp in new bool?[] { null, false })
+            {
+                var (reach, said) = await Insist(first, udp);
+                Check.Same(Reach.Open, reach);
+                Check.That(said.Contains("127.0.0.1 молчит") && said.Contains("127.0.0.2 Open"), said);
+                Check.Same(udp != null, said.Contains("QUIC"), "QUIC was used");
+            }
+        }
+
+        [Test("a chosen strategy: TCP is silent, but QUIC answers, as in a browser: open")]
+        public static async Task Udp()
+        {
+            var (reach, said) = await Insist(c => Task.Delay(1400), udp: true);
+            Check.Same(Reach.Open, reach);
+            Check.That(said.Contains("QUIC Open"), said);
+        }
+
+        [Test("a chosen strategy: everything is silent or reset: blocking, and the log tells what was tried")]
+        public static async Task Shut()
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var (reach, said) = await Insist(c => Task.Delay(1400), limit: 900);
+            Check.Same(Reach.Broken, reach);
+            Check.Same(3, visits, "connections");
+            Check.That(said.Contains("127.0.0.1 Broken") && said.Contains("127.0.0.2 Broken") && said.Contains("QUIC NoConnection"), said);
+            Check.That(watch.ElapsedMilliseconds < 1800, "waited " + watch.ElapsedMilliseconds);
+            (reach, said) = await Insist(Reset);
+            Check.Same(Reach.Broken, reach);
+            Check.Same(6, visits, "connections, each address is retried once");
+        }
+
+        [Test("a chosen strategy: a site that is fine costs one connection and no notes")]
+        public static async Task Fine()
+        {
+            var (reach, said) = await Insist(Site("200 OK", 200000), udp: true);
+            Check.Same(Reach.Open, reach);
+            Check.Same("", said);
+            Check.Same(1, visits, "connections");
+            Check.Same(0, udpVisits, "over QUIC");
         }
 
         [Test("a provider's stub page instead of TLS: blocking")]
