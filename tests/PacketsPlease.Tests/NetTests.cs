@@ -1,0 +1,295 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using PacketsPlease.Core;
+
+namespace PacketsPlease.Tests
+{
+    static class ProbeTests
+    {
+        static readonly Lazy<X509Certificate2> Certificate = new Lazy<X509Certificate2>(() =>
+        {
+            using (var key = RSA.Create(2048))
+            {
+                var request = new CertificateRequest("CN=test.local", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+                using (var plain = request.CreateSelfSigned(DateTimeOffset.Now.AddDays(-1), DateTimeOffset.Now.AddDays(1)))
+                    return new X509Certificate2(plain.Export(X509ContentType.Pfx, "x"), "x");
+            }
+        });
+
+        static int visits;
+
+        /// <summary>Поднимает сервер на своём компьютере, ведёт себя как сайт или как блокировка.</summary>
+        static async Task<Reach> Against(Func<TcpClient, Task> behave, int bytes = 0, bool trust = true, int limit = 1500)
+        {
+            Interlocked.Exchange(ref visits, 0);
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var serve = Task.Run(async () =>
+            {
+                while (true)
+                    try
+                    {
+                        using (var client = await listener.AcceptTcpClientAsync())
+                        {
+                            Interlocked.Increment(ref visits);
+                            await behave(client);
+                        }
+                    }
+                    catch (IOException) { }
+                    catch (System.Security.Authentication.AuthenticationException) { }
+                    catch (Exception e) when (e is ObjectDisposedException || e is SocketException || e is InvalidOperationException) { return; }
+            });
+            try
+            {
+                return await Probe.TargetAsync(new Target("test.local"), bytes, TimeSpan.FromMilliseconds(limit), CancellationToken.None, IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port, trust ? (s, c, h, e) => true : (RemoteCertificateValidationCallback)null);
+            }
+            finally { listener.Stop(); }
+        }
+
+        static Func<TcpClient, Task> Site(string head, int body, bool hang = false) => async client =>
+        {
+            using (var secure = new SslStream(client.GetStream()))
+            {
+                await secure.AuthenticateAsServerAsync(Certificate.Value, false, System.Security.Authentication.SslProtocols.Tls12, false);
+                await secure.ReadAsync(new byte[4096], 0, 4096);
+                var data = Encoding.ASCII.GetBytes("HTTP/1.1 " + head + "\r\n\r\n" + new string('x', body));
+                for (var i = 0; i < data.Length; i += 4000) await secure.WriteAsync(data, i, Math.Min(4000, data.Length - i));
+                if (hang) await Task.Delay(4000);
+            }
+        };
+
+        [Test("обычная страница: открыто")]
+        public static async Task Open() => Check.Same(Reach.Open, await Against(Site("200 OK", 200000), 96 * 1024));
+
+        [Test("короткое перенаправление и 404: открыто")]
+        public static async Task Short()
+        {
+            Check.Same(Reach.Open, await Against(Site("301 Moved Permanently", 10), 96 * 1024));
+            Check.Same(Reach.Open, await Against(Site("404 Not Found", 10)));
+        }
+
+        [Test("замерло после 16 КБ: заметно только при скачивании")]
+        public static async Task Freeze()
+        {
+            Check.Same(Reach.Stalled, await Against(Site("200 OK", 16000, true), 96 * 1024));
+            Check.Same(Reach.Open, await Against(Site("200 OK", 16000, true)));
+        }
+
+        [Test("страница оборвана посередине: не открыто")]
+        public static async Task Cut() => Check.Same(Reach.Stalled, await Against(Site("200 OK", 20000), 96 * 1024));
+
+        [Test("обрыв и молчание во время TLS: блокировка")]
+        public static async Task Tls()
+        {
+            Check.Same(Reach.Broken, await Against(async c => { await c.GetStream().ReadAsync(new byte[4096], 0, 4096); c.Client.LingerState = new LingerOption(true, 0); }));
+            Check.Same(Reach.Broken, await Against(c => Task.Delay(1500), limit: 400));
+        }
+
+        static async Task Reset(TcpClient client)
+        {
+            await client.GetStream().ReadAsync(new byte[4096], 0, 4096);
+            client.Client.LingerState = new LingerOption(true, 0);
+        }
+
+        [Test("первое соединение сброшено, повтор прошёл: открыто; сбрасывают всегда: блокировка после двух попыток")]
+        public static async Task Again()
+        {
+            Check.Same(Reach.Open, await Against(c => visits == 1 ? Reset(c) : Site("200 OK", 200000)(c), 96 * 1024));
+            Check.Same(2, visits, "попыток");
+            Check.Same(Reach.Broken, await Against(Reset));
+            Check.Same(2, visits, "попыток");
+        }
+
+        [Test("заглушка провайдера вместо TLS: блокировка")]
+        public static async Task Stub() => Check.Same(Reach.Broken, await Against(async c =>
+        {
+            var page = Encoding.ASCII.GetBytes("HTTP/1.1 302 Found\r\nLocation: http://warning.example\r\n\r\n");
+            await c.GetStream().WriteAsync(page, 0, page.Length);
+        }));
+
+        [Test("чужой сертификат: не открыто")]
+        public static async Task Fake() => Check.Same(Reach.Broken, await Against(Site("200 OK", 10), trust: false));
+
+        [Test("никто не слушает и нет адреса")]
+        public static async Task Nobody()
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+            Check.Same(Reach.NoConnection, await Probe.TargetAsync(new Target("x"), 0, TimeSpan.FromSeconds(4), CancellationToken.None, IPAddress.Loopback, port));
+            Check.Same(Reach.NoAddress, await Probe.TargetAsync(new Target("no-such-host.invalid"), 0, TimeSpan.FromSeconds(3), CancellationToken.None));
+        }
+
+        [Test("отмена срабатывает сразу")]
+        public static async Task Cancel()
+        {
+            var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            using (var cancel = new CancellationTokenSource(200))
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                await Check.Throws<OperationCanceledException>(() => Probe.TargetAsync(new Target("x"), 0, TimeSpan.FromSeconds(20), cancel.Token, IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port));
+                Check.That(watch.ElapsedMilliseconds < 2000, "ждали " + watch.ElapsedMilliseconds);
+            }
+            listener.Stop();
+        }
+
+        [Test("сайт открыт, только если открыты все его адреса")]
+        public static void Worst()
+        {
+            Check.Same(Reach.Stalled, new[] { Reach.Open, Reach.Stalled, Reach.NoAddress }.Max());
+            Check.That(new SiteReport { YouTube = Reach.Open, Addresses = 3 }.Score > new SiteReport { Addresses = 5 }.Score, "целый сайт важнее отдельных адресов");
+        }
+    }
+
+    /// <summary>Поддельный GitHub.</summary>
+    sealed class FakeGitHub : IDisposable
+    {
+        readonly HttpListener listener = new HttpListener();
+        readonly string root;
+        public string Archive, Tag = "2.0.1", Digest, Name = "zapret-discord-youtube-2.0.1.zip";
+        public bool Prerelease, Cut, Down, Missing, NoDigest;
+        public int Size = -1;
+        public string Api => root + "latest";
+
+        public FakeGitHub(string archive)
+        {
+            Archive = archive;
+            var probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            var port = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            root = "http://localhost:" + port + "/";
+            listener.Prefixes.Add(root);
+            listener.Start();
+            Task.Run(Serve);
+        }
+
+        async Task Serve()
+        {
+            while (true)
+            {
+                HttpListenerContext context;
+                try { context = await listener.GetContextAsync(); } catch (Exception) { return; }
+                try
+                {
+                    if (Missing) { context.Response.StatusCode = 404; context.Response.Close(); continue; }
+                    if (Down) { context.Response.StatusCode = 503; context.Response.Close(); continue; }
+                    byte[] data;
+                    if (context.Request.Url.AbsolutePath == "/latest")
+                        data = Encoding.UTF8.GetBytes("{\"tag_name\":\"" + Tag + "\",\"prerelease\":" + (Prerelease ? "true" : "false") + ",\"assets\":[{\"name\":\"readme.txt\",\"size\":1,\"browser_download_url\":\"" + root + "no\"},{\"name\":\"" + Name + "\",\"size\":" + (Size >= 0 ? Size : new FileInfo(Archive).Length) + "," + (NoDigest ? "" : "\"digest\":\"sha256:" + (Digest ?? Core.Updater.Sha256(Archive)) + "\",") + "\"browser_download_url\":\"" + root + "zip\"}]}");
+                    else data = File.ReadAllBytes(Archive);
+                    context.Response.ContentLength64 = data.Length;
+                    context.Response.OutputStream.Write(data, 0, Cut && context.Request.Url.AbsolutePath == "/zip" ? data.Length / 2 : data.Length);
+                    if (Cut && context.Request.Url.AbsolutePath == "/zip") context.Response.Abort(); else context.Response.Close();
+                }
+                catch (Exception) { }
+            }
+        }
+
+        public Updater Updater(string root) => new Updater(Path.Combine(root, "core"), Path.Combine(root, "temp"), Api);
+        public void Dispose() => listener.Close();
+    }
+
+    static class UpdaterTests
+    {
+        [Test("номера версий сравниваются как числа, пробные выпуски не предлагаются")]
+        public static void Versions()
+        {
+            Check.That(Updater.IsNewer("2.0.10", "2.0.9"), "2.0.10 > 2.0.9");
+            Check.That(Updater.IsNewer("v2.1", "2.0.9"), "v2.1 > 2.0.9");
+            Check.That(!Updater.IsNewer("2.0.0", "2.0.0"), "та же версия");
+            Check.That(!Updater.IsNewer("1.10.4", null), "старая линейка");
+            Check.That(!Updater.IsNewer("2.1.0-rc3", "2.0.0") && !Updater.IsNewer("2.1.0rc", "2.0.0"), "rc");
+        }
+
+        [Test("выпуск скачивается, проверяется и встаёт в свою папку, настройки переезжают")]
+        public static async Task Install()
+        {
+            var root = Temp.Folder();
+            var old = FakeCore.Make(Path.Combine(root, "core", "2.0.0"));
+            old.Domains = new[] { "example.com" };
+            old.Game = GameFilter.Udp;
+            old.YoutubeMode = "ws-fake";
+            using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")))
+            {
+                var updater = hub.Updater(root);
+                var last = 0.0;
+                var core = await updater.InstallAsync(await updater.LatestAsync(CancellationToken.None), old, new Progress<double>(p => last = p), CancellationToken.None);
+                Check.Same("2.0.1", core.Version);
+                Check.Same(Path.Combine(root, "core", "2.0.1"), core.Path);
+                Check.List(core.Domains, "example.com");
+                Check.Same(GameFilter.Udp, core.Game);
+                Check.Same("ws-fake", core.YoutubeMode);
+                Check.List(Directory.GetDirectories(Path.Combine(root, "core")).Select(Path.GetFileName), "2.0.0", "2.0.1");
+                Check.Same(0, Directory.GetFiles(Path.Combine(root, "temp")).Length, "временных файлов");
+                updater.Clean("2.0.1", null);
+                Check.List(Directory.GetDirectories(Path.Combine(root, "core")).Select(Path.GetFileName), "2.0.1");
+            }
+        }
+
+        static async Task Refused(Action<FakeGitHub> spoil, string why, string archive = null)
+        {
+            var root = Temp.Folder();
+            using (var hub = new FakeGitHub(archive ?? FakeCore.Zip("2.0.1")))
+            {
+                spoil(hub);
+                var updater = hub.Updater(root);
+                var error = await Check.Throws<CoreException>(async () => await updater.InstallAsync(await updater.LatestAsync(CancellationToken.None), null, null, CancellationToken.None));
+                Check.That(error.Message.Contains(why), error.Message);
+                Check.That(!Directory.Exists(Path.Combine(root, "core")) || Directory.GetDirectories(Path.Combine(root, "core")).Length == 0, "остался мусор");
+            }
+        }
+
+        [Test("подменённый архив не ставится")] public static Task Digest() => Refused(h => h.Digest = new string('0', 64), "сумма");
+        [Test("оборванная загрузка не ставится")] public static Task Cut() => Refused(h => h.Cut = true, "оборвалась");
+        [Test("чужой размер не ставится")] public static Task Size() => Refused(h => h.Size = 10, "не полностью");
+        [Test("GitHub не отвечает")] public static Task Down() => Refused(h => h.Down = true, "не отвечает");
+        [Test("в выпуске нет архива")] public static Task NoZip() => Refused(h => h.Name = "a.rar", "нет файла .zip");
+        [Test("версия в архиве не та")] public static Task Other() => Refused(h => h.Tag = "2.0.5", "другая версия");
+        [Test("архив не от этой сборки")] public static Task Alien() => Refused(h => { }, "нет файла", FakeCore.Zip("2.0.1", true, f => File.Delete(Path.Combine(f, @"bin\winws2.exe"))));
+        [Test("битый zip")]
+        public static Task NotZip()
+        {
+            var file = Path.Combine(Temp.Folder(), "a.zip");
+            File.WriteAllText(file, "это не архив");
+            return Refused(h => { }, "повреждён", file);
+        }
+
+        [Test("архив, который пишет мимо папки, отклоняется")]
+        public static async Task Slip()
+        {
+            var root = Temp.Folder();
+            var file = Path.Combine(root, "a.zip");
+            using (var zip = ZipFile.Open(file, ZipArchiveMode.Create))
+            using (var writer = new StreamWriter(zip.CreateEntry("../../evil.txt").Open())) writer.Write("x");
+            await Check.Throws<CoreException>(() => Task.Run(() => new Updater(Path.Combine(root, "in", "core"), root).InstallArchive(file, null)));
+            Check.That(!Directory.GetFiles(root, "evil.txt", SearchOption.AllDirectories).Any(), "файл записан");
+        }
+
+        [Test("пробный выпуск пропускается")]
+        public static async Task Pre()
+        {
+            using (var hub = new FakeGitHub(FakeCore.Zip("2.0.1")) { Prerelease = true }) Check.Same(null, await hub.Updater(Temp.Folder()).LatestAsync(CancellationToken.None));
+        }
+
+        [Test("скачанный вручную архив ставится, старая сборка 1.x нет")]
+        public static async Task Manual()
+        {
+            var updater = new Updater(Path.Combine(Temp.Folder(), "core"), Temp.Folder());
+            Check.Same("2.4.0", updater.InstallArchive(FakeCore.Zip("2.4.0", false), null).Version);
+            await Check.Throws<CoreException>(() => Task.Run(() => updater.InstallArchive(FakeCore.Zip("1.10.4"), null)));
+        }
+    }
+}

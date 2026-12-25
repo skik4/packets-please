@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static System.Math;
+using static PacketsPlease.Scene.Draw;
+
+namespace PacketsPlease.Scene
+{
+    /// <summary>Всё, что рисуется заново при движении: прохожие, паспорт и бумаги на столе.</summary>
+    static partial class Art
+    {
+        public static Land LandOf(int who) => Land[Home[who]];
+
+        // ---------- улица ----------
+
+        // x, y — ступни в точках; четыре фазы шага, опорная нога стоит на месте, фаза -1 — стоит
+        static void Walker(Layer p, int x, int y, Man m, int dir, int phase)
+        {
+            void Box(int a, int b, int w, int h, char c)
+            {
+                for (var j = 0; j < h; j++)
+                    for (var i = 0; i < w; i++) p.Raw(a + i, b + j, c);
+            }
+
+            var right = dir > 0;
+            var still = phase < 0;
+            var top = y - (!still && phase % 2 != 0 ? 1 : 0);
+            for (var j = 0; j < 3; j++) Box(x + 1 + j, y - 1 + j, 14 - j * 3, 1, '9');
+
+            void Leg(int off, int lift)
+            {
+                for (var j = 0; j < 6; j++) Box((int)Draw.Round(x + off * dir * j / 5.0) - 1, y - 6 + j - (j > 3 ? lift : 0), 2, 1, '8');
+                Box(x + off * dir - (right ? 1 : 2), y - 1 - lift, 3, 1, '8');
+            }
+
+            if (still)
+            {
+                Box(x - 2, y - 6, 5, 1, '8');
+                Box(x - 2, y - 5, 2, 5, '8');
+                Box(x + 1, y - 5, 2, 5, '8');
+                p.Raw(x + (right ? 3 : -3), y - 1, '8');
+                p.Raw(x, y - 1, '8');
+            }
+            else
+            {
+                Leg(new[] { 3, 0, -3, 0 }[phase], phase == 3 ? 2 : 0);
+                Leg(new[] { -3, 0, 3, 0 }[phase], phase == 1 ? 2 : 0);
+            }
+
+            var rows = m.H.Concat(Body[m.B]).ToArray();
+            for (var j = 0; j < rows.Length; j++)
+                for (var i = 0; i < 11; i++)
+                {
+                    var c = rows[j][right ? i : 10 - i];
+                    if (c != '.') p.Raw(x - 5 + i, top - 23 + j, c == 'C' ? m.C : c == 'D' ? 'v' : c);
+                }
+
+            if (m.Bag == 1)
+            {
+                Box(x + (right ? 3 : -7), top - 8, 5, 4, 'u');
+                Box(x + (right ? 4 : -6), top - 9, 3, 1, 'u');
+            }
+            if (m.Bag == 2)
+            {
+                Box(x + (right ? -6 : 2), top - 13, 4, 6, 'm');
+                Box(x + (right ? -5 : 3), top - 14, 2, 1, 'v');
+            }
+            if (m.Bag == 3)
+            {
+                for (var j = 0; j < 11; j++) p.Raw(x + 5 * dir, y - 11 + j, 'u');
+                Box(x + 4 * dir - (right ? 0 : 1), y - 12, 2, 1, 'u');
+            }
+            if (m.Bag == 4)
+            {
+                Box(x - 4, top - 11, 8, 1, '8');
+                p.Raw(x + dir, top - 11, 'i');
+                Box(x + (right ? 0 : -2), top - 15, 1, 1, 'i');
+                Box(x + (right ? 3 : -4), top - 9, 2, 3, 'l');
+            }
+        }
+
+        public static Layer Movers(Stage s)
+        {
+            var p = new Layer(340, 54);
+            var folk = new List<(int x, int y, Man man, int dir, int phase)>();
+            foreach (var q in s.Line)
+            {
+                if (q.T > 330) continue;
+                var (x, y, dir) = QueueAt(q.T);
+                folk.Add(((int)Draw.Round(x * 2), (int)Draw.Round(y * 2) + q.I * 7 % 3, Men[Who(q.I)], dir, q.Go ? Pace(-q.T + 900, Who(q.I)) : -1));
+            }
+            foreach (var q in s.Outs)
+            {
+                var (x, y) = RoadAt(q.D, Goal(q.I));
+                folk.Add(((int)Draw.Round(x * 2), (int)Draw.Round(y * 2), Men[Who(q.I)], 1, Pace(q.D, 0)));
+            }
+            var guard = Men[Men.Length - 1];
+            folk.Add((338, 60, guard, -1, -1));
+            folk.Add((430, 60, guard, -1, -1));
+            foreach (var f in folk.OrderBy(f => f.y)) Walker(p, f.x, f.y, f.man, f.dir, f.phase);
+
+            // кто зашёл в кабинку, того закрывает её стена
+            for (var y = 52; y < 108; y++)
+                for (var x = 246; x < 326; x++) p.Raw(x, y, '.');
+
+            // шлагбаум: опора у стены, стрела поднимается вверх
+            double a = s.Arm * PI / 2, end = 19 + 30 * Cos(a) - 17 * Sin(a), ground = 30 * Cos(a);
+            if (ground > 2) p.Area(184, 21, 2, ground, (x, y, i, j) => p.Grid[j][i] == '.' ? '9' : '\0');
+            p.Rect(178, 48, 6, 4, '7');
+            p.Rect(178, 48, 6, 0.5, '4');
+            p.Rect(180, 48.5, 2, 1, '8');
+            p.Rect(178, 51.5, 7, 0.5, '9');
+            for (var i = 0; i <= 60; i++)
+            {
+                var y = 19 + (end - 19) * i / 60;
+                var stripe = Floor(i / 60.0 * 7.99) % 2 != 0;
+                p.Rect(179.5, y, 3, 0.75, stripe ? 'i' : 'h');
+                p.Rect(182, y, 0.75, 0.75, stripe ? '4' : 'k');
+            }
+            p.Rect(177, 14, 8, 8, '7');
+            p.Rect(177, 14, 8, 2.5, '4');
+            p.Rect(177, 14, 8, 0.5, '5');
+            p.Rect(177, 21.5, 8, 0.5, '8');
+            p.Rect(180, 18, 2, 2, 'h');
+            p.Rect(180, 18, 1, 0.5, 'i');
+            return p;
+        }
+
+        // ---------- бумаги ----------
+
+        const string PhotoFrom = "abcdefghijklmnopqrstvwxyz", PhotoTo = "1234511231234234523245143";
+
+        /// <summary>Фото: тот же человек, что стоит у окна, вдвое мельче.</summary>
+        static void Photo(Layer p, int k, double x, double y, char back = '4')
+        {
+            var source = Person(k);
+            const int w = 48, h = 56;
+            p.Rect(x - 0.5, y - 0.5, w / 2 + 1, h / 2 + 1, '2');
+            p.Rect(x, y, w / 2, h / 2, back);
+            for (var j = 0; j < h; j++)
+                for (var i = 0; i < w; i++)
+                {
+                    int sy = (int)Draw.Round(4 + j * 2.42), sx = (int)Draw.Round(42 + i * 2.42);
+                    var c = sy < source.Length && sx < source[0].Length ? source[sy][sx] : '.';
+                    if (c != '.') p.Raw(Draw.Round(x * 2) + i, Draw.Round(y * 2) + j, PhotoTo[PhotoFrom.IndexOf(c)]);
+                }
+        }
+
+        // рисунок с тенью; чем выше поднята бумага, тем дальше тень
+        static void Drop(Layer p, char[][] art, double x, double y, double up = 0)
+        {
+            double w = art[0].Length / 2.0, h = art.Length / 2.0;
+            p.Area(x + 2 + up, y + 2 + up, w, h, (u, v) =>
+            {
+                int r = (int)Draw.Round((v - y - 2 - up) * 2), c = (int)Draw.Round((u - x - 2 - up) * 2);
+                return r >= 0 && r < art.Length && c >= 0 && c < art[0].Length && art[r][c] != '.' ? 'z' : '\0';
+            });
+            p.Put(art, x, y);
+        }
+
+        static readonly int[][] Shift = { new[] { -3, 3 }, new[] { 2, -2 }, new[] { -1, 5 }, new[] { 3, 2 } };
+        static (double x, double y) Place(int kind, int n) => (132 - Paper[kind].W + Shift[n % 4][0] * 0.5, 44 + (n % 4 == 1 ? 0 : Shift[n % 4][1] * 0.5));
+
+        /// <summary>Бумага, которую посетитель принёс вместе с паспортом.</summary>
+        public static Layer Brought(Stage s)
+        {
+            var p = new Layer(135, 170);
+            if (s.Pass == null) return p;
+            int k = Who(s.Pass.I), kind = Brings[k];
+            Drop(p, PaperArt(kind, k), Draw.Round(s.Pass.Ex) + (kind % 2 != 0 ? 6 : 4), 167 - Paper[kind].H);
+            return p;
+        }
+
+        /// <summary>Дополнительные бумаги при подборе: на каждой номер и имя стратегии.</summary>
+        public static Layer Trial(Stage s)
+        {
+            var p = new Layer(135, 170);
+            foreach (var q in s.Pile.Skip(Math.Max(0, s.Pile.Count - 3)))
+            {
+                var kind = q.N % 8;
+                var (x, y) = Place(kind, q.N);
+                Drop(p, PaperArt(kind, s.Holder, q.N + 1, q.Name, "ОТКАЗ", q.Total), x + Draw.Round(s.Away), y);
+            }
+            if (s.Sheet != null)
+            {
+                var q = s.Sheet;
+                var kind = q.N % 8;
+                var (x, y) = Place(kind, q.N);
+                Drop(p, PaperArt(kind, s.Holder, q.N + 1, q.Name, q.Ink, q.Total), x + Draw.Round(q.X + s.Away), y, q.X != 0 ? 2 : 0);
+            }
+            return p;
+        }
+
+        // ---------- паспорт ----------
+
+        public static readonly double[] Turn = { 0.3, 0.7, 1.1, 1.42, 1.75, 2.15, 2.6, 3 };
+
+        static char Darker(char c, string from, string to)
+        {
+            var at = from.IndexOf(c);
+            return at < 0 ? '\0' : to[at];
+        }
+
+        public static Layer Passport(Stage s)
+        {
+            var p = new Layer(135, 170);
+            var q = s.Pass;
+            if (q == null) return p;
+            var k = Who(q.I);
+            var f = q.Flip;
+            double turn = f == null ? 0 : f.Back ? PI - Turn[f.I] : Turn[f.I];
+            double half = f != null && f.Cover ? (f.Back ? (f.I + 1) / 8.0 : 1 - (f.I + 1) / 8.0) : q.Spread == Closed ? 1 : 0;
+            double left = Sp + Draw.Round(q.X - 30 * half);
+            var open = q.Spread != Closed && !(f != null && f.Cover);
+            char[][] Page(int id, int side) => PageArt(id, side, k, id == Visa && side == 0 ? q.Ink : "");
+
+            if (q.Spread != Closed || f != null)
+            {
+                double x = open ? left - Pw - 2 : left, w = open ? Pw * 2 + 4 : Pw + 2;
+                p.Rect(x + 2, Py, w, Ph + 4, 'z');
+                p.Rect(x, Py - 2, w, Ph + 4, 'b');
+                p.Rect(x, Py - 2, w, 0.5, 'd');
+                p.Rect(x, Py + Ph + 1.5, w, 0.5, 'a');
+                for (var i = 3; i > 0; i--)
+                {
+                    p.Rect(left, Py + i / 2.0, Pw + i / 3.0, Ph, i % 2 != 0 ? 'r' : 'q');
+                    if (open) p.Rect(left - Pw - i / 3.0, Py + i / 2.0, Pw, Ph, i % 2 != 0 ? 'r' : 'q');
+                }
+                var right = f == null ? q.Spread : f.To != Closed ? f.To : q.Spread;
+                p.Put(Page(right, 1), left, Py);
+                if (open) p.Put(Page(q.Spread, 0), left - Pw, Py);
+                for (var i = 0; i < s.Marks; i++)
+                {
+                    double mx = i % 2 != 0 ? left + 47 : left - 14, my = Py + 34 + i * 14;
+                    p.Line(mx, my, mx + 2, my + 2.5, 1, 'R');
+                    p.Line(mx + 2, my + 2.5, mx + 6.5, my - 3, 1, 'R');
+                }
+            }
+            else
+            {
+                p.Rect(left + 2, Py, Pw + 2, Ph + 5, 'z');
+                p.Rect(left + 2, Py, Pw + 1, Ph + 3.5, 'r');
+                for (var i = 0; i < 4; i++)
+                {
+                    p.Rect(left + 2, Py + Ph + 2 + i * 0.5, Pw + 1, 0.5, i % 2 != 0 ? 'q' : 's');
+                    p.Rect(left + Pw + 1.5 + i * 0.5, Py + 1, 0.5, Ph + 2, i % 2 != 0 ? 'q' : 's');
+                }
+                p.Put(CoverArt(k), left, Py - 2);
+            }
+
+            if (f != null) TurnPage(p, f, turn, left, f.Cover ? CoverArt(k) : Page(q.Spread, 1), f.Cover ? InsideArt(k) : Page(f.To, 0));
+            if (s.Bad.Length > 0 && open && f == null) StampInk(p, s.Bad, left + 30, Py + 18, 'R', -0.05, 'p');
+            return p;
+        }
+
+        // лист или обложка поворачивается вокруг корешка
+        static void TurnPage(Layer p, Flip f, double turn, double left, char[][] front, char[][] rear)
+        {
+            double c = Cos(turn), sn = Sin(turn);
+            int width = front[0].Length, height = front.Length;
+            double top = (f.Cover ? Py - 2 : Py) * 2, spine = left * 2;
+            var span = Math.Max(3, (int)Draw.Round(Abs(c) * width));
+
+            var shade = 3 + 9 * sn;
+            p.Area(c > 0 ? left + span / 2.0 : left - span / 2.0 - shade, top / 2 + 1, shade, height / 2.0 - 1, (u, v, i, j) => Darker(p.Grid[j][i], "pqrst5cdb", "rrst1rbba"));
+
+            for (var i = 0; i < span; i++)
+            {
+                var u = (int)Clamp(Floor((double)i / span * width), 0, width - 1);
+                double lift = sn * (u * 0.16 + Sin((double)u / width * PI) * 7), x = c > 0 ? spine + i : spine - 1 - i;
+                var dark = c > 0 ? sn > 0.6 && u > width * 0.25 : sn > 0.8;
+                for (var v = 0; v < height; v++)
+                {
+                    var t = c > 0 ? front[v][u] : rear[v][width - 1 - u];
+                    if (t == '.') continue;
+                    var darker = dark ? Darker(t, "pqcdG", "rrbcg") : '\0';
+                    p.Raw(x, Draw.Round(top + v - lift), darker != '\0' ? darker : t);
+                }
+                p.Raw(x, Draw.Round(top - 1 - lift), f.Cover ? 'd' : 'q');
+            }
+        }
+
+        /// <summary>Тот же паспорт на прилавке, пока его передают через окно.</summary>
+        public static Layer Counter(Stage s)
+        {
+            var p = new Layer(120, 116);
+            var q = s.Pass;
+            if (q == null || q.X > -128) return p;
+            double left = 56 + Math.Max(0, q.X + 190) * 1.1, y = 89;
+            p.Area(left - 8, y + 1, 34, 15, (u, v) =>
+            {
+                var e = (y + 14 - v) * 0.22;
+                return v < y + 13 && u > left - 5 + e && u < left + 18 - e * 0.4 ? 'a' : '\0';
+            });
+            p.Area(left - 6, y, 22, 12, (u, v) =>
+            {
+                var e = (y + 11 - v) * 0.22;
+                return u < left - 5 + e || u > left + 14 - e * 0.4 || v > y + 11 ? '\0' : v > y + 10.4 ? 's' : 'p';
+            });
+            p.Area(left, y - 1, 20, 12, (u, v) =>
+            {
+                var e = (y + 10 - v) * 0.22;
+                if (u < left + e || u > left + 17 - e * 0.4 || v > y + 10) return '\0';
+                if (v > y + 9) return 'r';
+                if (v < y - 0.5) return 'd';
+                if (u < left + e + 1.5) return 'b';
+                return Hypot((u - left - 9.5) / 3.4, (v - y - 3.6) / 2.4) < 1 ? 'G' : Abs(v - y - 7.4) < 0.4 && Abs(u - left - 9.5) < 4.5 ? 'g' : 'c';
+            });
+            return p;
+        }
+    }
+}
