@@ -16,6 +16,8 @@ namespace PacketsPlease.Core
         public string PreviousCore { get; set; }
         public string Strategy { get; set; }
         public bool AutoFix { get; set; } = true;
+        /// <summary>The close button hides the window to the tray. Otherwise it turns the bypass off and exits.</summary>
+        public bool CloseToTray { get; set; } = true;
         public bool WasOn { get; set; }
         public DateTime? CoreChecked { get; set; }
         /// <summary>Network → strategies that worked in it, the latest successful one first.</summary>

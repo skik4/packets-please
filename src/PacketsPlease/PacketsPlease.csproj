@@ -24,6 +24,7 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <EmbeddedResource Include="Assets\Handjet-SemiBold.ttf" LogicalName="Handjet.ttf" />
+    <EmbeddedResource Include="Assets\app.ico" LogicalName="app.ico" />
     <EmbeddedResource Include="..\..\THIRD-PARTY.txt" LogicalName="licenses" />
     <InternalsVisibleTo Include="PacketsPlease.Tests" />
   </ItemGroup>

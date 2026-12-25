@@ -86,6 +86,8 @@ namespace PacketsPlease.UI
             control = shell.Control;
             state = control.State;
             Text = Core.Installer.Title;
+            // the taskbar and Alt+Tab take the icon from the window; without it Windows shows a blank one
+            using (var icon = typeof(MainWindow).Assembly.GetManifestResourceStream("app.ico")) Icon = new Icon(icon, SystemInformation.IconSize);
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
@@ -265,7 +267,7 @@ namespace PacketsPlease.UI
             Zone("stamps", StampZone, Look(ring, page, stage.Green, stage.Red, stage.View, stage.Refusing));
             Zone("journal", JournalZone, Look(page, Head, Sub, Sub2, SiteText(state.YouTube), SiteText(state.Discord)));
             Zone("controls", ControlZone, Look(ring, page, stage.View, state.Strategy, state.Step, state.Total));
-            if (!Main) Zone("sheet", SheetZone, Look(ring, shell.Autostart, control.Settings.AutoFix, domainsError, control.Core?.Version, checking, control.Settings.CoreChecked, DateTime.Today, state.Update?.Version, state.NewApp?.Version, state.Offer == null, state.Download == null, control.Core?.Game, control.Core?.YoutubeMode));
+            if (!Main) Zone("sheet", SheetZone, Look(ring, shell.Autostart, control.Settings.AutoFix, control.Settings.CloseToTray, domainsError, control.Core?.Version, checking, control.Settings.CoreChecked, DateTime.Today, state.Update?.Version, state.NewApp?.Version, state.Offer == null, state.Download == null, control.Core?.Game, control.Core?.YoutubeMode));
         }
 
         void Zone(string name, RectangleF area, string look)
@@ -398,7 +400,8 @@ namespace PacketsPlease.UI
                     NextSpot(keys == Keys.Tab ? 1 : -1);
                     return true;
                 case Keys.Escape:
-                    if (Main) Hide(); else Back();
+                    // Esc never exits the program: an accidental press must not turn the bypass off
+                    if (!Main) Back(); else if (control.Settings.CloseToTray) Hide();
                     return true;
                 case Keys.Enter:
                 case Keys.Space:
@@ -457,12 +460,17 @@ namespace PacketsPlease.UI
 
         // the close button and Alt+F4 hide the window to the tray; a request to close from Task Manager ends the whole program;
         // do not hold up a Windows shutdown
+        void CloseButton()
+        {
+            if (control.Settings.CloseToTray) Hide(); else shell.Leave();
+        }
+
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             if (e.CloseReason == CloseReason.UserClosing)
             {
                 e.Cancel = true;
-                Hide();
+                CloseButton();
             }
             else if (e.CloseReason != CloseReason.WindowsShutDown)
             {

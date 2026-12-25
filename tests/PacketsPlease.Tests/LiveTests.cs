@@ -28,6 +28,8 @@ namespace PacketsPlease.Tests
             public string Root;
             public EventWaitHandle Show, Exit;
             public AppUpdater Self;
+            /// <summary>Set to run a real process instead of the fake engine.</summary>
+            public Engine Real;
 
             public void Post(int message, int w, Point p) => PostMessage(Window.Handle, message, (IntPtr)w, (IntPtr)(p.Y << 16 | p.X & 0xFFFF));
             Point lastAt;
@@ -136,7 +138,7 @@ namespace PacketsPlease.Tests
                 settings.Save();
             }
             before?.Invoke(rig);
-            rig.App = new App(rig.Root, new Installer(rig.Root), hidden, rig.Show, rig.Exit, rig.Engine, rig.Probe, new Updater(Path.Combine(rig.Root, "core"), rig.Root, "http://127.0.0.1:1/"), rig.Self, () => new Conflicts.Found());
+            rig.App = new App(rig.Root, new Installer(rig.Root), hidden, rig.Show, rig.Exit, (IEngine)rig.Real ?? rig.Engine, rig.Probe, new Updater(Path.Combine(rig.Root, "core"), rig.Root, "http://127.0.0.1:1/"), rig.Self, () => new Conflicts.Found());
             rig.Window = rig.App.Window;
             rig.Control = rig.App.Control;
             rig.Window.Quiet = true;
@@ -348,6 +350,82 @@ namespace PacketsPlease.Tests
             PostMessage(r.Window.Handle, 0x112, (IntPtr)0xF060, IntPtr.Zero);
             await Rig.Wait(() => !r.Window.Visible, "the close button");
             Check.That(r.Engine.Running, "the close button turned the bypass off");
+        });
+
+        [Test("closing to the tray is turned off: the close button turns the bypass off and exits, Esc does not")]
+        public static void CloseExits()
+        {
+            Rig rig = null;
+            Live(async r =>
+            {
+                rig = r;
+                await r.Click("green");
+                await r.On();
+                await r.Click("settings");
+                await r.Click("totray");
+                Check.Same(false, Settings.Load(Path.Combine(r.Root, @"data\settings.json")).CloseToTray, "saved");
+                r.SamePicture("totray");
+                await r.Key(Keys.Escape);
+                Check.Same(Page.Main, r.Window.Page);
+                await r.Key(Keys.Escape);
+                Check.That(r.Window.Visible && r.Engine.Running, "Esc closed the program");
+                await r.Click("close");
+                await Rig.Wait(() => r.Window.IsDisposed, "the exit");
+            });
+            Check.That(Settings.Load(Path.Combine(rig.Root, @"data\settings.json")).WasOn, "after such an exit the bypass must turn on at the next start");
+        }
+
+        [Test("winws2 runs only while the bypass is on: the red button and every kind of exit end the process")]
+        public static void Processes()
+        {
+            foreach (var way in new[] { "red", "close", "task manager", "exit" })
+            {
+                Rig rig = null;
+                Func<int> running = () => Process.GetProcessesByName("winws2").Count(p => { try { return p.MainModule.FileName.StartsWith(rig.Root, StringComparison.OrdinalIgnoreCase); } catch (Exception) { return false; } });
+                Live(async r =>
+                {
+                    rig = r;
+                    Check.Same(0, running(), "before turning on");
+                    await r.Click("green");
+                    await r.On();
+                    Check.Same(1, running(), "while it is on");
+                    if (way == "red")
+                    {
+                        await r.Click("red");
+                        await Rig.Wait(() => running() == 0, "winws2 to close");
+                        Check.Same(Mode.Off, r.Control.State.Mode);
+                        return;
+                    }
+                    r.Control.Settings.CloseToTray = false;
+                    if (way == "close") await r.Click("close");
+                    if (way == "task manager") { r.Window.Hide(); PostMessage(r.Window.Handle, 0x10, IntPtr.Zero, IntPtr.Zero); }
+                    if (way == "exit") r.App.Leave();
+                    await Rig.Wait(() => r.Window.IsDisposed, "the exit");
+                }, r =>
+                {
+                    r.Real = new Engine();
+                    r.Probe.Script = n => r.Real.Running ? FakeProbe.Both : "";
+                });
+                Check.Same(0, running(), way + ": winws2 left behind");
+            }
+        }
+
+        [Test("the taskbar and Alt+Tab get the icon of the program")]
+        public static void TaskbarIcon() => Live(async r =>
+        {
+            await Task.Delay(50);
+            Check.That(r.Window.ShowInTaskbar && r.Window.Owner == null, "not in the taskbar");
+            using (var stream = typeof(MainWindow).Assembly.GetManifestResourceStream("app.ico"))
+            using (var ours = new Icon(stream, SystemInformation.IconSize))
+                foreach (var kind in new[] { 1, 0 })
+                {
+                    var handle = SendMessage(r.Window.Handle, 0x7F, (IntPtr)kind, IntPtr.Zero);
+                    Check.That(handle != IntPtr.Zero, "no icon " + kind);
+                    using (var given = Icon.FromHandle(handle).ToBitmap())
+                    using (var wanted = new Icon(ours, given.Size).ToBitmap())
+                        for (var y = 0; y < given.Height; y++)
+                            for (var x = 0; x < given.Width; x++) Check.Same(wanted.GetPixel(x, y), given.GetPixel(x, y), "icon " + kind + ", dot " + x + "," + y);
+                }
         });
 
         [Test("a request to close from Task Manager: turn the bypass off and exit")]

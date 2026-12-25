@@ -146,7 +146,7 @@ namespace PacketsPlease.Tests
             foreach (var pair in new[] { "https://www.Example.com/watch?v=1|www.example.com", "*.site.org|site.org", "пример.рф|xn--e1afmkfd.xn--p1ai", " a.b.co:8080 |a.b.co", "http://user@host.net/x|host.net", "^exact.com|^exact.com", "example.com.|example.com" })
                 Check.Same(pair.Split('|')[1], CoreFolder.NormalizeDomain(pair.Split('|')[0]), pair);
             foreach (var bad in new[] { "", "просто слова", "localhost", "a b.com", "-", "http://", "..", "x..y.com" })
-                Check.Same(null, CoreFolder.NormalizeDomain(bad), "«" + bad + "'");
+                Check.Same(null, CoreFolder.NormalizeDomain(bad), "'" + bad + "'");
         }
     }
 
@@ -265,6 +265,8 @@ namespace PacketsPlease.Tests
             var settings = Settings.Load(file);
             settings.Strategy = "FAKE TLS AUTO";
             settings.AutoFix = false;
+            Check.Same(true, settings.CloseToTray, "closing to the tray by default");
+            settings.CloseToTray = false;
             settings.Remember("home", "ALT");
             settings.Remember("home", "ALT2");
             settings.Remember("home", "ALT");
@@ -273,6 +275,9 @@ namespace PacketsPlease.Tests
             var again = Settings.Load(file);
             Check.Same("FAKE TLS AUTO", again.Strategy);
             Check.Same(false, again.AutoFix);
+            Check.Same(false, again.CloseToTray);
+            File.WriteAllText(file, "{\"Strategy\":\"ALT\"}");
+            Check.Same(true, Settings.Load(file).CloseToTray, "a file from an older version");
             Check.List(again.Known("home"), "ALT", "ALT2");
             Check.List(again.Known("work"));
         }

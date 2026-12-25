@@ -97,7 +97,7 @@ namespace PacketsPlease.UI
             Add("domains", "Мои домены", 82, DeskY + 250, 76, 86, () => { if (control.Core == null) Tell("Ядро ещё не скачано. Сначала включите обход."); else Turn(page == Page.Domains ? Page.Main : Page.Domains); });
             Add("settings", "Настройки", 160, DeskY + 250, 76, 86, () => Turn(page == Page.Settings ? Page.Main : Page.Settings));
             Add("minimize", "Свернуть", 600, 0, 38, 28, () => WindowState = FormWindowState.Minimized);
-            Add("close", "Закрыть в трей", 638, 0, 42, 28, Hide);
+            Add("close", control.Settings.CloseToTray ? "Закрыть в трей" : "Закрыть программу", 638, 0, 42, 28, CloseButton);
             spots = list;
             if (focus != null && list.All(s => s.Id != focus) && focus != "text") focus = null;
             // the button disappeared or went dim right under the mouse
@@ -114,6 +114,9 @@ namespace PacketsPlease.UI
                 var fix = add("autofix", "Чинить автоматически", 407, 259, 26, 26, () => { control.Settings.AutoFix = !control.Settings.AutoFix; control.Settings.Save(); Redraw(); }, true);
                 fix.Role = AccessibleRole.CheckButton;
                 fix.Checked = control.Settings.AutoFix;
+                var tray = add("totray", "Закрывать в трей", 407, 379, 26, 26, () => { control.Settings.CloseToTray = !control.Settings.CloseToTray; control.Settings.Save(); Redraw(); }, true);
+                tray.Role = AccessibleRole.CheckButton;
+                tray.Checked = control.Settings.CloseToTray;
                 var game = add("game", "Обход для игр", 482, 223, 164, 34, ChooseGame, control.Core != null);
                 game.Role = AccessibleRole.ComboBox;
                 game.Value = GameName(control.Core?.Game ?? GameFilter.Off);
@@ -418,6 +421,8 @@ namespace PacketsPlease.UI
             var y = Lines(g, "Чинить автоматически", 270, 259, 20, 22, 128, Inks.PaperText);
             Lines(g, "Если всё закрылось, сразу искать новую стратегию", 270, y + 2, 18, 19, 128, Inks.PaperSoft);
             Mark(g, 407, 259, control.Settings.AutoFix, "autofix");
+            Lines(g, "Закрывать в трей", 270, 381, 20, 22, 128, Inks.PaperText);
+            Mark(g, 407, 379, control.Settings.CloseToTray, "totray");
 
             Letters.Draw(g, "Обход для игр", 482, 199, 20, 22, Inks.Rgb(Inks.PaperText));
             Pick(g, "game");
